@@ -105,12 +105,17 @@ Target: device bisa di-capai lewat sebanyak mungkin jalur — kabel, browser, BL
   (entry menu dihapus saat strip; tinggal re-add kalau butuh rig kabel).
 - **OTA update** — firmware update via WiFi tanpa kabel esptool.
 
-## Batasan hardware
+## Batasan hardware & jalur upgrade
 
-- **ESP32 classic 4MB tanpa PSRAM** → ring buffer & konkurensi BLE terbatas. Upgrade path:
-  ESP32-S3 WROOM N16R8 / WROVER (PSRAM) — firmware sama, tinggal ganti env board.
-- XIAO ESP32-S3 bisa jadi headless Bruce SEKALIGUS BadUSB HID injector (nyambung proyek
-  `~/badusb-xiao`).
+- **Baseline `hck` (ESP32 DevKitC V4, 4MB flash, tanpa PSRAM)** → ring buffer & konkurensi
+  BLE terbatas. RAM 25%, flash 64% — masih lega, tapi ini plafonnya.
+- **`hck-xiao` (Seeed XIAO ESP32-S3, LIVE 2026-12-25)** — upgrade path yang udah jadi env:
+  ESP32-S3R8 **8MB flash + 8MB octal PSRAM**, **native USB HID** (`USB_as_HID=1` → ducky
+  `hid_usb`, pilar BadUSB jadi native tanpa CH9329/BLE fallback), **USB-C CDC** (link serial
+  app lewat 303A:1001, tanpa CH340), startupApp WebUI. PSRAM 8MB → WIDS ring buffer,
+  PCAP-ng export & BLE konkuren jadi realistis.
+- Catatan XIAO: payload manager v1 butuh storage — pakai ekspansi SD (SPI D8/D9/D10+CS) atau
+  `badusb run_from_buffer` (serial → PSRamFS, tanpa SD). Backup via app/PSRAM = kandidat next.
 
 ## Konvensi kerja
 

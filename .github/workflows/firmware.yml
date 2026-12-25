@@ -16,7 +16,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      PIO_ENV: hck
+      PIO_ENVS: hck hck-xiao
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,13 +44,19 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          pio run -e "$PIO_ENV" | tee build.log
+          for e in $PIO_ENVS; do
+            echo "::group::Build $e"
+            pio run -e "$e" | tee "build-$e.log"
+            echo "::endgroup::"
+          done
 
       - name: Collect
         run: |
           mkdir -p out
-          cp .pio/build/"$PIO_ENV"/firmware.bin out/ 2>/dev/null || true
-          cp Bruce-"$PIO_ENV".bin out/ 2>/dev/null || true
+          for e in $PIO_ENVS; do
+            cp .pio/build/"$e"/firmware.bin out/"firmware-$e.bin" 2>/dev/null || true
+            cp Bruce-"$e".bin out/ 2>/dev/null || true
+          done
           ls -la out
           (cd out && sha256sum *.bin > SHA256SUMS 2>/dev/null || true)
 
