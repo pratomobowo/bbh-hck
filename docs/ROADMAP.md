@@ -4,6 +4,20 @@ Status per terakhir disentuh: **strip selesai, build hijau, protokol serial komp
 bbh-bruce-remote**. Berikut rencana biar beneran "lebih hebat dari Bruce", bukan cuma "Bruce
 yang lebih ringan".
 
+## Keputusan arsitektur (2026-12-25)
+
+- **Firmware = mesin headless.** GA punya UI sendiri; screen mirror (`tft_logger` draw calls)
+  turun kasta jadi jalur debug/fallback, bukan UI primer.
+- **App = UI native penuh.** `bbh-bruce-remote` di-revamp jadi **BBH Wifi Shark** (Android
+  Compose): semua menu/attack/control dirender native dari data terstruktur (`optionsJSON`,
+  `options`, `nav`), bukan render framebuffer mirror.
+- **Protokol serial 460800 = kontrak dua arah.** Ubah satu sisi = update spec dua sisi.
+  Kontrak hari ini: app→fw `nav`/`options`/`kb send`/`kb cancel`/`display start`;
+  fw→app `optionsJSON`, draw-call mirror, `[RAMLOG]`, `BLESCAN dev\t<rssi>\t<mac>\t<name>`.
+- Konsekuensi: item "WebSocket serial bridge" di bawah **demote** ke nice-to-have
+  (app native + Compose Desktop udah nutup kontrol penuh dari HP & desktop). Web UI
+  (`/getscreen`, `/systeminfo`) tetap ada buat headless-debug tanpa app.
+
 ## Selesai (baseline fork)
 
 - [x] Strip modul non-WiFi: rf, rfid, ir, fm, lora, nrf24, wire tools, pwnagotchi,
@@ -59,8 +73,9 @@ Target: device bisa di-capai lewat sebanyak mungkin jalur — kabel, browser, BL
 
 **Next (roadmap):**
 
-- **WebSocket serial bridge di Web UI** — kontrol penuh (nav/options/kb) dari browser,
-  bukan cuma mirror. Satu web app = pengganti app di desktop.
+- ~~WebSocket serial bridge di Web UI~~ — **demote** (app native BBH Wifi Shark +
+  Compose Desktop udah nutup kontrol penuh dari HP & desktop). Keep cuma kalau butuh
+  kontrol browser tanpa install apa pun.
 - **Telnet/SSH server shell** — perintah CLI serial lewat TCP, Bruce bisa di-drive dari
   terminal mana pun di LAN.
 - **MQTT publish/subscribe** — event attack + feed WIDS ke Node-RED/Home Assistant.
