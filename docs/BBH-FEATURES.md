@@ -1,6 +1,6 @@
 # BBH HCK — Custom Features "Galak"
 
-**Spec v0.1 · 2026-12-25 · Status: FULL FITUR v1 — F1-F8 semua ter bangun (fase 1+2+3); smoke test hardware menunggu board**
+**Spec v0.1 · 2026-12-25 · Status: FULL FITUR v1 + P2 wave 1 (F3 jam_auto, F6 pcap-ng ring, F7 karma responder); smoke test hardware menunggu board**
 Canonical: `bbh-hck/docs/BBH-FEATURES.md` · Mirror: `bbh-bruce-remote/docs/BBH-FEATURES.md`
 
 > Bruce = arsenal. BBH HCK = arsenal + **orquestrasi** (combo jalan otomatis) +
@@ -72,6 +72,7 @@ Deteksi:
   - BLE advertising jalan di host task NimBLE (background), WiFi injection di foreground loop → **keduanya jalan bareng** (coexistence ESP32).
   - **Arbiter lite**: kalau link app/WebUI aktif saat jam → time-slicing injection (mis. 90% jam / 10% uplink) biar app gak drop.
 - `jam_auto`: escalation otomatis — jam detect (existing) detect flood → escalate ke total denial.
+- **P2 wave 1 (✅)**: `jam_auto [watch] [thr] [esc]` / menu Jam Suite "Auto Jam" — hop ch 1-11 (dwell 100ms) hitung deauth+disassoc; rate >= thr (default 10/s) → burst `totalDenial(esc)` lalu resume watch; feed `JAM auto` + journal.
 - **Galak factor**: senyap 2.4GHz on-demand, link tetap hidup.
 
 ## F4 — Capture → Crack → Report Pipeline · P1
@@ -101,11 +102,13 @@ Deteksi:
 - Monitor mode hopping semua channel, ring buffer di PSRAM (8MB → ~40 detik full-capture pcap-ng, configurable).
 - `sentry start [duration_ms]` / `sentry export <path>` (pcap-ng via chunk serial atau download WebUI).
 - **Galak factor**: nangkep yang dilewatkan monitor single-channel.
+- **P2 wave 1 (✅)**: ring buffer keep-most-recent (coba SPIRAM 2MB, fallback heap 64KB) + `exportPcapNg` — SHB + IDB per-channel (DLT 105, snaplen 512, if_tsprec=µs) + PB; auto-export `/sentry.pcapng` di menu & CLI `sentry <sec>`; feed `SENTRY pcap`. Deviasi spec: ring bukan full-capture 40s — frame lama di-overwrite (counter dropped).
 
 ## F7 — Karma Deep · P2
 
 - Known-SSID list **persisten di NVS**: respond probe request apa pun buat SSID known (gaya certkiller) → HP target auto-connect.
 - `karma known add|remove|list`; counter respond (existing `ssidResponseCount`) → statistik WIDS.
+- **P2 wave 1 (✅)**: auto-responder `karma respond [sec]` / menu BBH Tools "Karma Responder" — pin channel strongest-known-AP (fallback strongest-any → ch1), respond probe SSID known (wildcard → SSID known pertama), dedup mac\|ssid 800ms, BSSID = softAP's; feed `KARMA resp` + counter total + journal.
 
 ## F8 — Engagement Journal · P2
 

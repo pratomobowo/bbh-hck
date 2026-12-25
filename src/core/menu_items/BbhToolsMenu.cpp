@@ -8,6 +8,7 @@
 #include "modules/ble/ble_spam.h"
 #include "modules/bbh/bbh_jam.h"
 #include "modules/bbh/bbh_journal.h"
+#include "modules/bbh/bbh_karma.h"
 #include "modules/bbh/bbh_profiles.h"
 #include "modules/bbh/bbh_sentry.h"
 #include "modules/bbh/bbh_wids.h"
@@ -25,6 +26,7 @@ void BbhToolsMenu::optionsMenu(void) {
             {"WIDS Scan+Dump",  [this]() { widsMenu(); }           },
             {"Profiles",        [this]() { profilesMenu(); }       },
             {"Sentry (channel census)", [this]() { bbhSentry::sentryMenu(); } },
+            {"Karma Responder", []() { bbhKarma::responderMenu(); } },
             {"Journal report",  []() { bbhJournal::report(""); }   },
             {"Back",            []() {}                            },
         };
@@ -41,6 +43,7 @@ void BbhToolsMenu::jamSuiteMenu(void) {
     while (true) {
         std::vector<Option> localOptions = {
             {"Total Denial (WiFi+BLE)", [this]() { bbhJam::totalDenialMenu(); } },
+            {"Auto Jam (watch+escalate)", []() { bbhJam::autoJamMenu(); } },
             {"Deauth Flood (WiFi)",  []() { deauthFloodAttack(); } },
             {"Beacon Attack (WiFi)", []() { beaconAttack(); }      },
             {"BLE Spam",             []() { spamMenu(); }          },

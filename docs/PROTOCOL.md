@@ -1,6 +1,6 @@
 # BBH HCK — Serial Protocol Specification
 
-**Version:** 1.5 · **Date:** 2026-12-25 · **Status:** canonical
+**Version:** 1.6 · **Date:** 2026-12-25 · **Status:** canonical
 **Audited from:** firmware `bbh-hck@38d73b85` (Bruce 1.17 baseline) ↔ app `bbh-bruce-remote@4752d7a`
 **Mirror:** `bbh-bruce-remote/docs/PROTOCOL.md` (copy — update both in the same PR; this file is the source of truth)
 
@@ -56,7 +56,7 @@
 | Settings | `settings_commands.cpp` | `factory_reset set,tings` |
 | BadUSB | `badusb_commands.cpp` | `badusb run_from_file <path>` · `badusb run_from_buffer` — **ungated di BBH HCK**: fallback BLE HID (`hid_ble`) saat tanpa `USB_as_HID` |
 | Keyboard | intercept di `serialcmds.cpp` | `kb send [text]` · `kb cancel` |
-| BBH Tools | `bbh_commands.cpp` | `wids scan\|show\|clear\|dump [path]` · `profile list\|run <name>` · `total_denial <sec>` · `capture list\|watch <n>\|clear` · `sentry <sec>` · `karma add\|del\|list\|clear` · `journal report [path]\|tail [n]` — fase 1+2+3 |
+| BBH Tools | `bbh_commands.cpp` | `wids scan\|show\|clear\|dump [path]` · `profile list\|run <name>` · `total_denial <sec>` · `jam_auto [watch] [thr] [esc]` · `capture list\|watch <n>\|clear` · `sentry <sec>` (juga export `/sentry.pcapng`) · `karma add\|del\|list\|clear\|respond [sec]` · `journal report [path]\|tail [n]` — fase 1+2+3 + P2 wave 1 |
 
 > Aturan **backToMenu**: command yang *bukan* `nav*`/`option*` → firmware kembali ke main menu
 > setelah eksekusi (`serialcmds.cpp`).Command `nav` aman dikirim saat feature jalan (tidak memicu backToMenu).
@@ -171,6 +171,14 @@ Feed fw → app (baris teks, pola sama kayak BLESCAN §6):
 | `SENTRY` | `SENTRY ch=<n> frames=<n> ssids=<n> best=<rssi>` | census per channel (hop monitor) |
 | `SENTRY` | `SENTRY done channels=<n>` | hop monitor selesai |
 | `KARMA` | `KARMA known add/del <ssid> (<n> total)` | known-list berubah |
+| `KARMA` | `KARMA resp start ch=<n> known=<n> durationMs=<n>` | auto-responder mulai (P2) |
+| `KARMA` | `KARMA resp\t<ssid>\t<mac>\t<rssi>\t<total>` | probe di-respond; total = kumulatif, throttle 500ms |
+| `KARMA` | `KARMA resp done total=<n> elapsedMs=<n>` | responder selesai |
+| `SENTRY` | `SENTRY pcap <path> <frames> <dropped>` | ring pcap-ng ter-export (P2) |
+| `JAM` | `JAM auto start watchMs=<n> thr=<n> escMs=<n>` | auto-jam mulai (P2) |
+| `JAM` | `JAM auto watch ch=<n> rate=<n>/s thr=<n>` | watch per detik (throttle 1s) |
+| `JAM` | `JAM auto trip ch=<n> rate=<n>/s` | rate >= thr -> burst Total Denial |
+| `JAM` | `JAM auto done escalations=<n>` | auto-jam selesai |
 | `JOURNAL` | `JOURNAL start` … markdown … `JOURNAL end` | laporan engagement (baris markdown apa pun di antara marker dikumpulkan app) |
 | `PROFILE` | `PROFILE list (<n>)` + `PROFILE item <name> \| <n> steps \| <desc> \| <path>` | daftar profile (`profile list`) |
 
@@ -285,6 +293,8 @@ Dipicu `webui` command / startup app `WebUI`.
 ---
 
 ## 13. Changelog
+
+- **v1.6 (2026-12-25)** — P2 wave 1: `karma respond [sec]` (F7 auto-responder — pin channel strongest-known-AP, wildcard probe di-respond SSID known pertama, dedup mac\|ssid 800ms, feed `KARMA resp`), sentry pcap-ng ring (F6 — SPIRAM 2MB/heap 64KB keep-most-recent, SHB + IDB DLT105 + PB, feed `SENTRY pcap`, export `/sentry.pcapng` di menu & CLI), `jam_auto [watch] [thr] [esc]` (F3 v2 — watch deauth/disassoc rate ch 1-11 dwell 100ms, trip >= thr -> burst Total Denial lalu resume, feed `JAM auto`). Menu BBH Tools +2 (Karma Responder, Auto Jam). Wire format lama utuh.
 
 - **v1.5 (2026-12-25)** — marker `JOURNAL start/end` вокруг markdown report (app bisa
   kumpulkan report native); `PROFILE list/item` lines terdokumentasi (parser `profile list`).

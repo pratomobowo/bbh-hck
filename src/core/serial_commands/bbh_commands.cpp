@@ -118,6 +118,7 @@ static uint32_t sentryCallback(cmd *c) {
     if (seconds <= 0) seconds = 30;
     bbhSentry::start((uint32_t)seconds * 1000);
     bbhSentry::exportJson("/sentry.json");
+    bbhSentry::exportPcapNg("/sentry.pcapng");
     return true;
 }
 
@@ -176,6 +177,37 @@ static uint32_t journalTailCallback(cmd *c) {
     return true;
 }
 
+/*********************
+**  karma respond [seconds]  (F7 P2 — auto-responder)
+ *********************/
+static uint32_t karmaRespondCallback(cmd *c) {
+    Command cmd(c);
+    Argument secArg = cmd.getArgument("seconds");
+    const String sec = secArg.getValue();
+    long seconds = sec.length() ? sec.toInt() : 60;
+    if (seconds <= 0) seconds = 60;
+    bbhKarma::autoRespond((uint32_t)seconds * 1000);
+    return true;
+}
+
+/*********************
+**  jam_auto [watch_sec] [thr_per_sec] [esc_sec]  (F3 P2 — watch+escalate)
+ *********************/
+static uint32_t jamAutoCallback(cmd *c) {
+    Command cmd(c);
+    Argument wArg = cmd.getArgument("watch");
+    long watch = wArg.getValue().length() ? wArg.getValue().toInt() : 120;
+    Argument tArg = cmd.getArgument("thr");
+    long thr = tArg.getValue().length() ? tArg.getValue().toInt() : 10;
+    Argument eArg = cmd.getArgument("esc");
+    long esc = eArg.getValue().length() ? eArg.getValue().toInt() : 60;
+    if (watch <= 0) watch = 120;
+    if (thr <= 0) thr = 10;
+    if (esc <= 0) esc = 60;
+    bbhJam::jamAuto((uint32_t)watch * 1000, (uint16_t)thr, (uint32_t)esc * 1000);
+    return true;
+}
+
 void createBbhCommands(SimpleCLI *cli) {
     Command widsCmd = cli->addCompositeCmd("wids");
     widsCmd.addCommand("scan", widsScanCallback);
@@ -208,10 +240,17 @@ void createBbhCommands(SimpleCLI *cli) {
     kDelCmd.addPosArg("ssid");
     karmaCmd.addCommand("list", karmaListCallback);
     karmaCmd.addCommand("clear", karmaClearCallback);
+    Command kRespCmd = karmaCmd.addCommand("respond", karmaRespondCallback);
+    kRespCmd.addPosArg("seconds");
 
     Command journalCmd = cli->addCompositeCmd("journal");
     Command jrRepCmd = journalCmd.addCommand("report", journalReportCallback);
     jrRepCmd.addPosArg("path");
     Command jrTailCmd = journalCmd.addCommand("tail", journalTailCallback);
     jrTailCmd.addPosArg("lines");
+
+    Command jamAutoCmd = cli->addCommand("jam_auto", jamAutoCallback);
+    jamAutoCmd.addPosArg("watch");
+    jamAutoCmd.addPosArg("thr");
+    jamAutoCmd.addPosArg("esc");
 }
