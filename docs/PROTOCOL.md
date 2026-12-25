@@ -1,6 +1,6 @@
 # BBH HCK — Serial Protocol Specification
 
-**Version:** 1.1 · **Date:** 2026-12-25 · **Status:** canonical
+**Version:** 1.2 · **Date:** 2026-12-25 · **Status:** canonical
 **Audited from:** firmware `bbh-hck@38d73b85` (Bruce 1.17 baseline) ↔ app `bbh-bruce-remote@4752d7a`
 **Mirror:** `bbh-bruce-remote/docs/PROTOCOL.md` (copy — update both in the same PR; this file is the source of truth)
 
@@ -56,6 +56,7 @@
 | Settings | `settings_commands.cpp` | `factory_reset set,tings` |
 | BadUSB | `badusb_commands.cpp` | `badusb run_from_file <path>` · `badusb run_from_buffer` — **ungated di BBH HCK**: fallback BLE HID (`hid_ble`) saat tanpa `USB_as_HID` |
 | Keyboard | intercept di `serialcmds.cpp` | `kb send [text]` · `kb cancel` |
+| BBH Tools | `bbh_commands.cpp` | `wids scan\|show\|clear\|dump [path]` · `profile list\|run <name>` — fase 1 (F1/F2) |
 
 > Aturan **backToMenu**: command yang *bukan* `nav*`/`option*` → firmware kembali ke main menu
 > setelah eksekusi (`serialcmds.cpp`).Command `nav` aman dikirim saat feature jalan (tidak memicu backToMenu).
@@ -148,6 +149,24 @@ BLESCAN end <count>
 
 App (`BleScan.kt`) parse per-line. Sisi menu: device masuk `options` (cap
 `MAX_DISPLAY_DEVICES`, sisanya `... and more devices`).
+
+---
+
+## 6b. PROFILE + WIDS feed (fase 1 — F1/F2)
+
+Feed fw → app (baris teks, pola sama kayak BLESCAN §6):
+
+| Feed | Format | Arti |
+|---|---|---|
+| `PROFILE` | `PROFILE start <name>` | profile mulai jalan |
+| `PROFILE` | `PROFILE step=<i>/<n> do=<step> state=<running\|done\|failed>` | progres per step |
+| `PROFILE` | `PROFILE end <name> <done\|failed>` | profile selesai |
+| `WIDS` | `WIDS count=<n>` | jumlah record |
+| `WIDS` | `WIDS dev\t<mac>\t<oui>\t<rssi>\t<count>\t<type>` | record per device (spec line) |
+| `WIDS` | `WIDS det\t<mac>\t<ssid>\tch<channel>\t<flag>` | detail (evil-twin? bila terdeteksi) |
+
+Step registry v1: `scan` · `deauth_burst` (alias `deauth`) · `capture` · `delay` · `report` (stub F8).
+Profile = `/profiles/*.json` di SD (schema lengkap: `docs/BBH-FEATURES.md` F1).
 
 ---
 
@@ -257,6 +276,11 @@ Dipicu `webui` command / startup app `WebUI`.
 ---
 
 ## 13. Changelog
+
+- **v1.2 (2026-12-25)** — fase 1 BBH-FEATURES: CLI `wids scan|show|clear|dump` +
+  `profile list|run` (`bbh_commands.cpp`), feed `PROFILE`/`WIDS` (§6b), menu BBH Tools
+  +2 (WIDS Scan+Dump, Profiles), module `src/modules/bbh/` (bbh_wids + bbh_profiles).
+  Wire format lama tidak berubah.
 
 - **v1.0 (2026-12-25)** — spec initial dari audit penuh dua repo: fw `38d73b85` (baseline strip
 - **v1.1 (2026-12-25)** — `badusb run_from_file/run_from_buffer` ungated di BBH HCK (fallback

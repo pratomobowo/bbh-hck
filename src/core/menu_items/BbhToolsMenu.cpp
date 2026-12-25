@@ -6,6 +6,8 @@
 #include "modules/badusb_ble/ducky_typer.h"
 #include "modules/ble/BLE_Suite.h"
 #include "modules/ble/ble_spam.h"
+#include "modules/bbh/bbh_profiles.h"
+#include "modules/bbh/bbh_wids.h"
 #include "modules/wifi/wifi_atks.h"
 #include <globals.h>
 
@@ -17,6 +19,8 @@ void BbhToolsMenu::optionsMenu(void) {
         std::vector<Option> localOptions = {
             {"Jam Suite",       [this]() { jamSuiteMenu(); }       },
             {"Payload Manager", [this]() { payloadManagerMenu(); } },
+            {"WIDS Scan+Dump",  [this]() { widsMenu(); }           },
+            {"Profiles",        [this]() { profilesMenu(); }       },
             {"Back",            []() {}                            },
         };
         int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, getName().c_str());
@@ -86,6 +90,39 @@ void BbhToolsMenu::payloadManagerMenu(void) {
         }
         localOptions.push_back({"Back", []() {}});
         int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, "Payload Manager (BLE HID)");
+        if (selected == -1 || selected == (int)localOptions.size() - 1) return;
+    }
+}
+
+/*****************
+**  WIDS (BBH-FEATURES F2 — fase 1)
+ *****************/
+void BbhToolsMenu::widsMenu(void) {
+    bbhWids::ingestScan();
+    const size_t n = bbhWids::dumpTo("/wids.json");
+    bbhWids::printFeed();
+    displayTextLine(String("WIDS: ") + String((unsigned)n) + " records -> /wids.json");
+    std::vector<Option> localOptions = { {"Back", []() {}} };
+    loopOptions(localOptions, MENU_TYPE_SUBMENU, "WIDS");
+}
+
+/*****************
+**  Profiles (BBH-FEATURES F1 — fase 1)
+ *****************/
+void BbhToolsMenu::profilesMenu(void) {
+    while (true) {
+        bbhProfiles::loadFromDir("/profiles");
+        const std::vector<Profile> &profs = bbhProfiles::profiles();
+        std::vector<Option> localOptions;
+        for (const Profile &p : profs) {
+            String name = p.name; // copy for lambda capture
+            localOptions.push_back({name, [name]() { bbhProfiles::run(name); }});
+        }
+        if (profs.empty()) {
+            localOptions.push_back({"(no /profiles/*.json on SD)", []() {}});
+        }
+        localOptions.push_back({"Back", []() {}});
+        int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, "Profiles");
         if (selected == -1 || selected == (int)localOptions.size() - 1) return;
     }
 }

@@ -1,6 +1,6 @@
 # BBH HCK — Custom Features "Galak"
 
-**Spec v0.1 · 2026-12-25 · Status: DESIGN (belum implemented — ini rencana kerja)**
+**Spec v0.1 · 2026-12-25 · Status: FASE 1 IN PROGRESS — F1 ProfileRunner + F2 WIDS sedang dibangun; F3-F8 design**
 Canonical: `bbh-hck/docs/BBH-FEATURES.md` · Mirror: `bbh-bruce-remote/docs/BBH-FEATURES.md`
 
 > Bruce = arsenal. BBH HCK = arsenal + **orquestrasi** (combo jalan otomatis) +

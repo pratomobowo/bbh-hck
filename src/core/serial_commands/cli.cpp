@@ -1,5 +1,6 @@
 #include "cli.h"
 #include "badusb_commands.h"
+#include "bbh_commands.h"
 #include "core/sd_functions.h"
 #include "crypto_commands.h"
 #include "gpio_commands.h"
@@ -39,6 +40,7 @@ void SerialCli::setup() {
     createWifiCommands(&_cli);
 
     createBadUsbCommands(&_cli); // callbacks pick native/CH9329 USB HID or BLE HID transport
+    createBbhCommands(&_cli); // BBH Tools: wids + profile (BBH-FEATURES F1/F2)
 #ifndef USE_DUMMY_TFT
     createScreenCommands(&_cli);
 #endif

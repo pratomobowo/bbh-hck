@@ -20,6 +20,8 @@ public:
 private:
     void jamSuiteMenu(void);
     void payloadManagerMenu(void);
+    void widsMenu(void);
+    void profilesMenu(void);
     void collectPayloadFiles(FS* fs, const String& dir, std::vector<String>& out);
 };
 
