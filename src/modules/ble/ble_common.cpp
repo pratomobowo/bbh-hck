@@ -180,6 +180,7 @@ bool ble_scan_setup() {
 
 void ble_scan() {
     displayTextLine("Scanning..");
+    Serial.println("BLESCAN start");
 
     options = {};
     options.reserve(MAX_DISPLAY_DEVICES);
@@ -215,6 +216,18 @@ void ble_scan() {
             bt_name = advertisedDevice->getName().c_str();
             bt_address = advertisedDevice->getAddress().toString().c_str();
             bt_signal = String(advertisedDevice->getRSSI());
+            {
+                String bscanName = advertisedDevice->getName().c_str();
+                bscanName.replace("\t", " ");
+                bscanName.replace("\r", " ");
+                bscanName.replace("\n", " ");
+                Serial.print("BLESCAN dev\t");
+                Serial.print(bt_signal);
+                Serial.print("\t");
+                Serial.print(bt_address);
+                Serial.print("\t");
+                Serial.println(bscanName);
+            }
 
             if (bt_name.isEmpty()) bt_name = "<no name>";
             else bt_title = bt_name;
@@ -227,6 +240,8 @@ void ble_scan() {
         }
 
         if (options.size() >= MAX_DISPLAY_DEVICES) { options.emplace_back("... and more devices", nullptr); }
+        Serial.print("BLESCAN end ");
+        Serial.println(processedCount);
     } catch (...) {
         displayError("BLE scan error");
         pBLEScan->clearResults();

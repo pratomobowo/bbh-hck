@@ -35,12 +35,6 @@ void ConfigMenu::optionsMenu() {
             {"Power",         [this]() { powerMenu(); }    },
         };
 
-#if !defined(LITE_VERSION)
-        if (!appStoreInstalled()) {
-            localOptions.push_back({"Install App Store", []() { installAppStoreJS(); }});
-        }
-#endif
-
         if (bruceConfig.devMode) {
             localOptions.push_back({"Dev Mode", [this]() { devMenu(); }});
         }
@@ -298,13 +292,6 @@ void ConfigMenu::pinsMenu() {
     while (true) {
         std::vector<Option> localOptions = {
             {"I2C Finder",     [this]() { find_i2c_addresses(); }                       },
-            {"CC1101 Pins",    [this]() { setSPIPinsMenu(bruceConfigPins.CC1101_bus); } },
-            {"NRF24  Pins",    [this]() { setSPIPinsMenu(bruceConfigPins.NRF24_bus); }  },
-#if !defined(LITE_VERSION)
-            {"LoRa Pins",      [this]() { setSPIPinsMenu(bruceConfigPins.LoRa_bus); }   },
-            {"ST25R3916 Pins", [this]() { setSPIPinsMenu(bruceConfigPins.ST25R_bus); }  },
-            {"W5500 Pins",     [this]() { setSPIPinsMenu(bruceConfigPins.W5500_bus); }  },
-#endif
             {"SDCard Pins",    [this]() { setSPIPinsMenu(bruceConfigPins.SDCARD_bus); } },
             {"I2C Pins",       [this]() { setI2CPinsMenu(bruceConfigPins.i2c_bus); }    },
             {"UART Pins",      [this]() { setUARTPinsMenu(bruceConfigPins.uart_bus); }  },

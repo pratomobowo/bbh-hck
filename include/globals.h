@@ -212,8 +212,17 @@ extern volatile bool LongPress;
 extern volatile bool SerialCmdPress;
 
 extern volatile int forceMenuOption;
+// Phone-keyboard bridge: the remote app fills these to drive Bruce's on-screen keyboard.
+extern volatile bool keyboardActive;   // a text keyboard is currently on screen
+extern String keyboardTitle;           // its prompt (e.g. "Network Password:")
+extern volatile int keyboardMaxSize;   // max characters it accepts
+extern volatile bool keyboardMask;     // true for password fields
+extern String serialKbText;            // text injected from the app
+extern volatile bool serialKbReady;    // set last; consumed by the keyboard loop
+extern volatile bool serialKbCancel;   // inject means cancel (return ESC)
 
 extern volatile uint8_t menuOptionType; // updates when drawing loopoptions, to send to remote controller
+extern volatile bool menuActive; // true while a loopOptions menu is on screen (for the remote app)
 
 extern String menuOptionLabel;
 

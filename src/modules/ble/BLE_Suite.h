@@ -438,8 +438,6 @@ public:
     bool advertisingSpam(std::vector<NimBLEAddress> targets);
     bool mitmAttackSingle(NimBLEAddress target);
     bool mitmAttack(std::vector<NimBLEAddress> targets);
-    bool nrf24JamAttack(int jamMode = 0);
-    bool jamAndConnect(NimBLEAddress target);
     void cleanup();
 
 private:
@@ -567,7 +565,6 @@ void showTestingSubMenu(NimBLEAddress target, SelectedDevice deviceInfo);
 
 void runWriteAccessTest(NimBLEAddress target);
 void runProtocolFuzzer(NimBLEAddress target);
-void runJamConnectAttack(NimBLEAddress target);
 void runHIDTest(NimBLEAddress target);
 void runAudioControlTest(NimBLEAddress target);
 void runVulnerabilityScan(NimBLEAddress target);

@@ -289,7 +289,12 @@ String getOptionsJSON() {
         i++;
         if (i < options.size()) response += ",";
     }
-    response += "], \"active\":" + String(sel) + "}";
+    response += "], \"active\":" + String(sel) + ",\"menu_visible\":" + (menuActive ? "true" : "false");
+    if (keyboardActive) {
+        response += ",\"keyboard\":{\"active\":true,\"mask\":" + String(keyboardMask ? "true" : "false") +
+                    ",\"max\":" + String(keyboardMaxSize) + ",\"title\":\"" + keyboardTitle + "\"}";
+    }
+    response += "}";
     return response;
 }
 

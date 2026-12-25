@@ -30,7 +30,6 @@ USBSerial USBserial;
 SerialDevice *serialDevice = &USBserial;
 
 StartupApp startupApp;
-String startupAppJSInterpreterFile = "";
 
 MainMenu mainMenu;
 #ifndef VSPI
@@ -67,7 +66,15 @@ volatile bool PrevPagePress = false;
 volatile bool LongPress = false;
 volatile bool SerialCmdPress = false;
 volatile int forceMenuOption = -1;
+volatile bool keyboardActive = false;
+String keyboardTitle = "";
+volatile int keyboardMaxSize = 0;
+volatile bool keyboardMask = false;
+String serialKbText = "";
+volatile bool serialKbReady = false;
+volatile bool serialKbCancel = false;
 volatile uint8_t menuOptionType = 0;
+volatile bool menuActive = false;
 String menuOptionLabel = "";
 #ifdef HAS_ENCODER_LED
 volatile int EncoderLedChange = 0;
@@ -114,9 +121,9 @@ void __attribute__((weak)) taskInputHandler(void *parameter) {
 }
 // Public Globals Variables
 unsigned long previousMillis = millis();
+int8_t interpreter_state = -1; // -1 stopped, 0 background, 1 waiting, 2 foreground
 int prog_handler; // 0 - Flash, 1 - LittleFS, 3 - Download
 String cachedPassword = "";
-int8_t interpreter_state = -1;
 bool sdcardMounted = false;
 bool gpsConnected = false;
 
@@ -170,9 +177,6 @@ volatile int tftHeight = TFT_WIDTH;
 #include "core/settings.h"
 #include "core/wifi/webInterface.h"
 #include "core/wifi/wifi_common.h"
-#include "modules/bjs_interpreter/interpreter.h" // for JavaScript interpreter
-#include "modules/others/audio.h"                // for playAudioFile
-#include "modules/rf/rf_utils.h"                 // for initCC1101once
 #include <Wire.h>
 
 /*********************************************************************
@@ -240,12 +244,6 @@ void setup_gpio() {
     bool hasSysI2C = bruceConfigPins.sys_i2c.sda >= 0 && bruceConfigPins.sys_i2c.scl >= 0;
     ioExpander.init(IO_EXPANDER_ADDRESS, hasSysI2C ? getSysI2CBus() : &Wire);
 
-    initCC1101once(acquireSPIBus(
-        bruceConfigPins.CC1101_bus.sck, bruceConfigPins.CC1101_bus.miso, bruceConfigPins.CC1101_bus.mosi
-    ));
-    // acquireSPIBus() returns nullptr when these pins have no hardware controller left (e.g.
-    // ARDUINO_M5STICK_C_PLUS and others that don't share SPI with the display/SD/aux bus);
-    // initCC1101once(NULL) lets the driver fall back to managing the default SPI object itself.
 }
 
 /*********************************************************************
@@ -429,26 +427,8 @@ void init_led() {
  **  Play sound or tone depending on device hardware
  *********************************************************************/
 void startup_sound() {
-    if (bruceConfig.soundEnabled == 0) return; // if sound is disabled, do not play sound
-#if !defined(LITE_VERSION)
-#if defined(HAS_SPEAKER)
-    // play a boot sound
-    if (bruceConfig.theme.boot_sound) {
-        playAudioFile(bruceConfig.themeFS(), bruceConfig.getThemeItemImg(bruceConfig.theme.paths.boot_sound));
-    } else if (SD.exists("/boot.wav")) {
-        playAudioFile(&SD, "/boot.wav");
-    } else if (LittleFS.exists("/boot.wav")) {
-        playAudioFile(&LittleFS, "/boot.wav");
-    }
-#else
-    // Bip M5 just because it can. Does not bip if splashscreen is bypassed.
-    // _tone() is a no-op while no buzzer pin is configured.
-    _tone(5000, 50);
-    delay(200);
-    _tone(5000, 50);
-    /*  2fix: menu infinite loop */
-#endif
-#endif
+    // BBH Wifi Shark: headless board, no speaker and no buzzer.
+    (void)bruceConfig.soundEnabled;
 }
 
 /*********************************************************************
@@ -459,7 +439,7 @@ void setup() {
     Serial.setRxBufferSize(
         SAFE_STACK_BUFFER_SIZE / 4
     ); // Must be invoked before Serial.begin(). Default is 256 chars
-    Serial.begin(115200);
+    Serial.begin(460800);
 
     log_d("Total heap: %d", ESP.getHeapSize());
     log_d("Free heap: %d", ESP.getFreeHeap());

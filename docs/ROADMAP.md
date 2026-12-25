@@ -1,0 +1,85 @@
+# BBH Wifi Shark — Roadmap
+
+Status per terakhir disentuh: **strip selesai, build hijau, protokol serial kompatibel
+bbh-bruce-remote**. Berikut rencana biar beneran "lebih hebat dari Bruce", bukan cuma "Bruce
+yang lebih ringan".
+
+## Selesai (baseline fork)
+
+- [x] Strip modul non-WiFi: rf, rfid, ir, fm, lora, nrf24, wire tools, pwnagotchi,
+      JS interpreter (mquickjs), reverse shell, menu Ethernet, modul others
+- [x] Keep: wifi (arsenal penuh), ble (+ BadUSB BLE/ducky), gps (wardriving/wigle/wdgwars),
+      ethernet infra (ARPScanner/HostInfo buat netcut), core headless
+- [x] Board `wifi-shark` (ESP32 DevKitC V4 headless, USE_DUMMY_TFT, serial 460800)
+- [x] Protokol remote app baked: menu_visible, phone-keyboard bridge, RAM_LOG, BLESCAN feed
+- [x] lib_deps di-trim (IRremote, PN532 stack, RadioLib, RF24, Si4713, mquickjs,
+      ESP8266Audio/SAM, OneWire) → build lebih cepat, repo lebih ringan
+- [x] CI firmware.yml (build env wifi-shark, artifact + release)
+
+## Differentiator ("lebih hebat dari Bruce")
+
+### 1. Pipeline capture → crack → report
+Handshake/PMKID capture terstruktur → simpan (naming konsisten + metadata SSID/BSSID/channel)
+→ upload server → hashcat → webhook/notif ke app. Bruce cuma capture, terus lu urus sendiri.
+
+### 2. WIDS probe tracking
+Tabel MAC + OUI vendor + RSSI + count + first/last seen → laporan "siapa yang lewat".
+Fitur: rogue AP detect, deauth-flood detect, evil-twin detect (SSID sama, BSSID beda),
+channel utilization. Sumber data: sniffer + probe request responder.
+
+### 3. Radio arbiter
+Satu radio ESP32 = time-slicing monitor + injection + STA uplink + BLE scan. Bruce switch
+ad-hoc (attack bisa mutusin uplink). Arbiter beneran = attack jalan tanpa putus uplink
+schedULER terpusat di core.
+
+### 4. Attack profiles deklaratif (JSON sequence)
+`scan → deauth top-N BSSID → karma ON → portal capture → simpan handshake → report` —
+satu profile jalan end-to-end. Bruce = menu manual semua.
+
+### 5. Channel-hopping monitor + ring buffer
+Monitor mode nyapu semua channel pake ring buffer, export PCAP-ng via serial/WiFi.
+Batas 4MB tanpa PSRAM = ukuran ring buffer; upgrade path ESP32-S3 N16R8/WROVER.
+
+### 6. Karma / probe responder lebih dalam
+Respond ke probe request apa pun pake daftar SSID known (gaya certkiller) → HP target
+auto-connect. Known-SSID list persisten (NVS) + editing via app.
+
+## Aksesibilitas & Jalur Konek
+
+Target: device bisa di-capai lewat sebanyak mungkin jalur — kabel, browser, BLE HP, LAN.
+
+**Udah ada di firmware (terverifikasi):**
+
+- **USB serial 460800** — app BBH Bruce Remote (menu + screen mirror + keyboard bridge).
+- **Web UI** (ESPAsyncWebServer) — login/session, `/systeminfo`, `/getscreen` (screen
+  mirror via HTTP), file manager. Laptop/HP browser satu WiFi = kontrol tanpa app.
+- **BLE API (NUS)** — `BLESerialService` (Nordic UART Service) + BatteryService: jembatan
+  serial lewat BLE, toggle dari Config. HP connect tanpa kabel.
+- **TCP client/server** (`tcp_utils`) + **SSH client** (LibSSH) — integrasi lab.
+
+**Next (roadmap):**
+
+- **WebSocket serial bridge di Web UI** — kontrol penuh (nav/options/kb) dari browser,
+  bukan cuma mirror. Satu web app = pengganti app di desktop.
+- **Telnet/SSH server shell** — perintah CLI serial lewat TCP, Bruce bisa di-drive dari
+  terminal mana pun di LAN.
+- **MQTT publish/subscribe** — event attack + feed WIDS ke Node-RED/Home Assistant.
+- **Ethernet W5500 sebagai transport** — infra + pin field sudah ada di configPins
+  (entry menu dihapus saat strip; tinggal re-add kalau butuh rig kabel).
+- **OTA update** — firmware update via WiFi tanpa kabel esptool.
+
+## Batasan hardware
+
+- **ESP32 classic 4MB tanpa PSRAM** → ring buffer & konkurensi BLE terbatas. Upgrade path:
+  ESP32-S3 WROOM N16R8 / WROVER (PSRAM) — firmware sama, tinggal ganti env board.
+- XIAO ESP32-S3 bisa jadi headless Bruce SEKALIGUS BadUSB HID injector (nyambung proyek
+  `~/badusb-xiao`).
+
+## Konvensi kerja
+
+- Fork punya baseline sendiri → patch protokol baked in (gak perlu anchor assertion ala
+  bbh-bruce-remote); upstream drift di-handle via merge manual `bruce-upstream` remote.
+- Menu baru = `src/core/menu_items/<X>Menu.cpp` + registrasi di `main_menu.h/.cpp`
+  (`_menuItems`) + `disabledMenus` kalau mau bisa di-hide.
+- Protokol sentuh: `display.cpp` (loopOptions), `utils.cpp` (optionsJSON builder),
+  `serialcmds.cpp` (CLI parser), `globals.h` + `main.cpp` (volatile globals).

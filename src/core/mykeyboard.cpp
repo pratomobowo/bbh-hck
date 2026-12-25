@@ -1,9 +1,6 @@
 #include "mykeyboard.h"
 #include "core/utils.h"
 #include "core/wifi/webInterface.h"
-#include "modules/ir/TV-B-Gone.h"
-#include "modules/ir/custom_ir.h"
-#include "modules/rf/rf_send.h"
 #include "powerSave.h"
 #include "sd_functions.h"
 #include <ArduinoJson.h>
@@ -465,6 +462,12 @@ String generalKeyboard(
     resetTftDisplay();
     touchPoint.Clear();
 
+    keyboardActive = true;
+    keyboardTitle = textbox_title;
+    keyboardMaxSize = max_size;
+    keyboardMask = mask_input;
+    serialKbReady = false;
+
     /* SUPPORT VARIABLES */
     bool caps = false;
     bool last_caps = false;
@@ -594,6 +597,17 @@ String generalKeyboard(
 
     // main loop
     while (1) {
+        if (serialKbReady) {
+            serialKbReady = false;
+            if (serialKbCancel) {
+                current_text = "\x1B"; // ASCII ESC: caller treats as cancelled
+            } else {
+                current_text = serialKbText;
+                if ((int)current_text.length() > max_size)
+                    current_text = current_text.substring(0, max_size);
+            }
+            break;
+        }
         if (redraw) {
             String visible_text =
                 mask_input && !show_password ? repeatString(current_text.length(), "*") : current_text;
@@ -1367,6 +1381,8 @@ String generalKeyboard(
         vTaskDelay(4 / portTICK_PERIOD_MS);
 #endif
     }
+
+    keyboardActive = false;
 
     // Resets screen when finished writing
     tft.fillScreen(bruceConfig.bgColor);

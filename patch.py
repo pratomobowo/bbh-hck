@@ -31,6 +31,13 @@ if mcu != "esp32p4" and not isfile(patchflag_path):
     else:
         candidates = [("toolchain-xtensa-esp-elf", "xtensa-esp-elf-objcopy"),
                       ("toolchain-xtensa-" + mcu, "xtensa-" + mcu + "-elf-objcopy")]
+    def _bin_in(root_dir):
+        for package, binary in candidates:
+            candidate = join(root_dir, package, "bin", binary + (".exe" if os.name == "nt" else ""))
+            if isfile(candidate):
+                return candidate
+        return None
+
     objcopy = None
     for package, binary in candidates:
         try:
@@ -43,6 +50,12 @@ if mcu != "esp32p4" and not isfile(patchflag_path):
         if isfile(candidate):
             objcopy = candidate
             break
+    if not objcopy:
+        # pioarduino installs the unified xtensa/riscv toolchain under
+        # .platformio/tools (Tool Manager), not .platformio/packages —
+        # get_package_dir() only resolves the packages tree. FRAMEWORK_DIR
+        # is absolute: <root>/packages/<pkg> -> root = dirname(dirname()).
+        objcopy = _bin_in(join(dirname(dirname(FRAMEWORK_DIR)), "tools"))
     if not objcopy:
         raise RuntimeError("Cannot find the installed ESP32 objcopy tool")
     subprocess.run([objcopy, "--weaken-symbol=ieee80211_raw_frame_sanity_check",

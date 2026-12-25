@@ -4,17 +4,13 @@
 #include "current_year.h"
 #include "display.h"
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
-#include "modules/bjs_interpreter/interpreter.h"
 #endif
 #include "modules/ble_api/ble_api.hpp"
-#include "modules/others/qrcode_menu.h"
-#include "modules/rf/rf_utils.h" // for initRfModule
 #include "mykeyboard.h"
 #include "powerSave.h"
 #include "sd_functions.h"
 #include "settingsColor.h"
 #include "utils.h"
-#include <ELECHOUSE_CC1101_SRC_DRV.h>
 #include <globals.h>
 #include <nvs.h>
 #if defined(HAS_RESISTIVE_TOUCH)
@@ -703,136 +699,6 @@ void setEvilGatewayIp() {
          }},
     };
     loopOptions(options, bruceConfig.evilPortalGatewayIp == "192.168.4.1" ? 1 : 0);
-}
-
-/*********************************************************************
-**  Function: setRFModuleMenu
-**  Handles Menu to set the RF module in use
-**********************************************************************/
-void setRFModuleMenu() {
-    int result = 0;
-    int idx = 0;
-    int presetIdx = -1; // -1 = plain "CC1101" (board's default CC1101_bus wiring, set in _setup_gpio())
-    if (bruceConfigPins.rfModule == M5_RF_MODULE) idx = 0;
-    else if (bruceConfigPins.rfModule == CC1101_SPI_MODULE) {
-        idx = 1;
-        for (size_t i = 0; i < bruceConfigPins.CC1101_presets.size(); i++) {
-            const BruceConfigPins::SPIPins &p = bruceConfigPins.CC1101_presets[i].pins;
-            if (bruceConfigPins.CC1101_bus.sck == p.sck && bruceConfigPins.CC1101_bus.mosi == p.mosi &&
-                bruceConfigPins.CC1101_bus.cs == p.cs) {
-                idx = 2 + (int)i;
-                break;
-            }
-        }
-    }
-
-    options = {
-        {"M5 RF433T/R", [&]() { result = M5_RF_MODULE; }     },
-        {"CC1101",      [&]() { result = CC1101_SPI_MODULE; }},
-    };
-    for (size_t i = 0; i < bruceConfigPins.CC1101_presets.size(); i++) {
-        options.push_back({bruceConfigPins.CC1101_presets[i].label, [&, i]() {
-                               result = CC1101_SPI_MODULE;
-                               presetIdx = (int)i;
-                           }});
-    }
-    loopOptions(options, idx);
-    if (result == CC1101_SPI_MODULE) {
-        if (presetIdx >= 0) {
-            const BruceConfigPins::SPIPinPreset &preset = bruceConfigPins.CC1101_presets[presetIdx];
-            bruceConfigPins.setCC1101Pins(preset.pins);
-            bruceConfigPins.setNrf24Pins(preset.pins);
-        }
-        if (initRfModule()) {
-            bruceConfigPins.setRfModule(CC1101_SPI_MODULE);
-            deinitRfModule();
-            return;
-        }
-        // else display an error
-        displayError("CC1101 not found", true);
-        if (presetIdx >= 0 && bruceConfigPins.CC1101_presets[presetIdx].wiringQrUrl)
-            qrcode_display(bruceConfigPins.CC1101_presets[presetIdx].wiringQrUrl);
-        while (!check(AnyKeyPress)) vTaskDelay(50 / portTICK_PERIOD_MS);
-    }
-    // fallback to "M5 RF433T/R" on errors
-    bruceConfigPins.setRfModule(M5_RF_MODULE);
-}
-
-/*********************************************************************
-**  Function: setRFFreqMenu
-**  Handles Menu to set the default frequency for the RF module
-**********************************************************************/
-void setRFFreqMenu() {
-    float result = 433.92;
-    String freq_str = num_keyboard(String(bruceConfigPins.rfFreq), 10, "Default frequency:");
-    if (freq_str == "\x1B") return;
-    if (freq_str.length() > 1) {
-        result = freq_str.toFloat();          // returns 0 if not valid
-        if (result >= 280 && result <= 928) { // TODO: check valid freq according to current module?
-            bruceConfigPins.setRfFreq(result);
-            return;
-        }
-    }
-    // else
-    displayError("Invalid frequency");
-    bruceConfigPins.setRfFreq(433.92); // reset to default
-    delay(1000);
-}
-
-/*********************************************************************
-**  Function: setRFIDModuleMenu
-**  Handles Menu to set the RFID module in use
-**********************************************************************/
-void setRFIDModuleMenu() {
-    options = {
-        {"M5 RFID2",
-         [=]() { bruceConfigPins.setRfidModule(M5_RFID2_MODULE); },
-         bruceConfigPins.rfidModule == M5_RFID2_MODULE                            },
-#ifdef M5STICK
-        {"PN532 I2C G33",
-         [=]() { bruceConfigPins.setRfidModule(PN532_I2C_MODULE); },
-         bruceConfigPins.rfidModule == PN532_I2C_MODULE                           },
-        {"PN532 I2C G36",
-         [=]() { bruceConfigPins.setRfidModule(PN532_I2C_SPI_MODULE); },
-         bruceConfigPins.rfidModule == PN532_I2C_SPI_MODULE                       },
-#else
-        {"PN532 on I2C",
-         [=]() { bruceConfigPins.setRfidModule(PN532_I2C_MODULE); },
-         bruceConfigPins.rfidModule == PN532_I2C_MODULE},
-#endif
-        {"PN532 on SPI",
-         [=]() { bruceConfigPins.setRfidModule(PN532_SPI_MODULE); },
-         bruceConfigPins.rfidModule == PN532_SPI_MODULE                           },
-        {"RC522 on SPI",
-         [=]() { bruceConfigPins.setRfidModule(RC522_SPI_MODULE); },
-         bruceConfigPins.rfidModule == RC522_SPI_MODULE                           },
-#if !defined(LITE_VERSION)
-        {"ST25R3916 SPI",
-         [=]() { bruceConfigPins.setRfidModule(ST25R3916_SPI_MODULE); },
-         bruceConfigPins.rfidModule == ST25R3916_SPI_MODULE                       },
-        {"ST25R3916 I2C",
-         [=]() { bruceConfigPins.setRfidModule(ST25R3916_I2C_MODULE); },
-         bruceConfigPins.rfidModule == ST25R3916_I2C_MODULE                       },
-#ifdef CAP_NFC_SS_PIN
-        // M5Stack Cap CC1101: its NFC half is an ST25R3916 on the default SPI port.
-        // https://docs.m5stack.com/en/cap/Cap_CC1101
-        {"CC1101 M5 Cap",
-         [=]() {
-             bruceConfigPins.setSR25RPins(
-                 {(gpio_num_t)CAP_NFC_SCK_PIN,
-                  (gpio_num_t)CAP_NFC_MISO_PIN,
-                  (gpio_num_t)CAP_NFC_MOSI_PIN,
-                  (gpio_num_t)CAP_NFC_SS_PIN,
-                  (gpio_num_t)CAP_NFC_IRQ_PIN,
-                  GPIO_NUM_NC}
-             );
-             bruceConfigPins.setRfidModule(ST25R3916_SPI_MODULE);
-         },                                                              bruceConfigPins.rfidModule == ST25R3916_SPI_MODULE &&
-             bruceConfigPins.ST25R_bus.cs == (gpio_num_t)CAP_NFC_SS_PIN},
-#endif
-#endif
-    };
-    loopOptions(options, bruceConfigPins.rfidModule);
 }
 
 /*********************************************************************

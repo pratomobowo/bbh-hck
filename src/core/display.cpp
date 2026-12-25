@@ -1,4 +1,5 @@
 #include "display.h"
+#include "core/ram_profile.h"
 #include "hal/power/gauge.h"
 #include "core/wifi/webInterface.h" // for server
 #include "core/wifi/wg.h"           //for isConnectedWireguard to print wireguard lock
@@ -640,6 +641,7 @@ int loopOptions(
         if (redraw) {
             menuOptionType = menuType; // updates menutype to the remote controller
             menuOptionLabel = subText;
+            menuActive = true;
             // update the hovered
             for (auto &opt : options) opt.hovered = false;
             options[index].hovered = true;
@@ -890,7 +892,10 @@ int loopOptions(
             }
             if (chosen >= options.size() || !options[chosen].enabled) continue;
             Serial.println("Selected: " + String(options[chosen].label));
+            menuActive = false; // the feature (or its own list) owns the screen now
+            RAM_LOG("feature-start");
             options[chosen].operation();
+            forceMenuOption = -1; // drop a selection sent while the feature ran
             break;
         }
         // interpreter_start -> running the interpreter
@@ -900,6 +905,7 @@ int loopOptions(
 
     RotaryNetSteps = 0; // reset rotary steps to avoid unexpected jumps in the next menu
     touchZoneOutsideFooterEnabled = prevTouchZoneOutsideFooterEnabled;
+    menuActive = false;
     return index;
 }
 

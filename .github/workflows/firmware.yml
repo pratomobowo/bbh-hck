@@ -1,0 +1,81 @@
+name: Firmware (BBH Wifi Shark)
+
+on:
+  push:
+    branches: [main]
+    paths: [src/**, boards/**, lib/**, platformio.ini, .github/workflows/firmware.yml, VERSION, "*.py", "*.csv"]
+    tags: ["v*"]
+  pull_request:
+    paths: [src/**, boards/**, platformio.ini, .github/workflows/firmware.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PIO_ENV: wifi-shark
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Install PlatformIO
+        run: pip install platformio esptool intelhex requests
+
+      - name: Stamp version
+        run: |
+          version="$(git rev-parse --short=7 HEAD)-wifi-shark"
+          sed -i "s/-DBRUCE_VERSION=/-DBRUCE_VERSION='\"$version\"' ; /g" platformio.ini
+
+      - name: Build
+        run: |
+          set -o pipefail
+          pio run -e "$PIO_ENV" | tee build.log
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp .pio/build/"$PIO_ENV"/firmware.bin out/ 2>/dev/null || true
+          cp Bruce-"$PIO_ENV".bin out/ 2>/dev/null || true
+          ls -la out
+          (cd out && sha256sum *.bin > SHA256SUMS 2>/dev/null || true)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BBH-WifiShark-${{ github.sha }}
+          path: out/*
+          if-no-files-found: warn
+
+      - name: Resolve release tag
+        id: ver
+        if: github.event_name == 'push'
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "tag=v$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Attach to release
+        if: steps.ver.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: BBH Wifi Shark ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: out/*

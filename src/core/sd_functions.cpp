@@ -2,17 +2,10 @@
 #include "bus_HAL.h"
 #include "display.h" // using displayRedStripe as error msg
 #include "modules/badusb_ble/ducky_typer.h"
-#include "modules/bjs_interpreter/interpreter.h"
 #include "modules/gps/wdgwars.h"
 #include "modules/gps/wigle.h"
-#include "modules/ir/TV-B-Gone.h"
-#include "modules/ir/custom_ir.h"
-#include "modules/others/audio.h"
 #if defined(HAS_SPEAKER)
-#include "modules/others/audio_player.h"
 #endif
-#include "modules/others/qrcode_menu.h"
-#include "modules/rf/rf_send.h"
 #include "mykeyboard.h" // using keyboard when calling rename
 #include "passwords.h"
 #include "scrollableTextArea.h"
@@ -746,23 +739,6 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
                                                      while (!check(AnyKeyPress))
                                                          vTaskDelay(10 / portTICK_PERIOD_MS);
                                                  }});
-            if (filepath.endsWith(".ir")) {
-                options.insert(options.begin(), {"IR Choose cmd", [&]() {
-                                                     delay(200);
-                                                     chooseCmdIrFile(&fs, filepath);
-                                                 }});
-                options.insert(options.begin(), {"IR Tx SpamAll", [&]() {
-                                                     delay(200);
-                                                     txIrFile(&fs, filepath);
-                                                 }});
-            }
-            if (filepath.endsWith(".sub"))
-                options.insert(options.begin(), {"Subghz Tx", [&]() {
-                                                     delay(200);
-                                                     RfCodes data{};
-
-                                                     if (readSubFile(&fs, filepath, data)) txSubFile(data);
-                                                 }});
             if (filepath.endsWith(".csv")) {
                 options.insert(options.begin(), {"Wigle Upload", [&]() {
                                                      delay(200);
@@ -848,10 +824,6 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
             size_t filesize = getFileSize(fs, filepath);
             // Serial.println(filesize);
             if (filesize < SAFE_STACK_BUFFER_SIZE && filesize > 0) {
-                options.push_back({"QR code", [&]() {
-                                       delay(200);
-                                       qrcode_display(readSmallFile(fs, filepath));
-                                   }});
                 options.push_back({"CRC32", [&]() {
                                        delay(200);
                                        displaySuccess(crc32File(fs, filepath), true);

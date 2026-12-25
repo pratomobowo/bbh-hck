@@ -48,6 +48,23 @@ void handleSerialCommands(SerialCli &serialCli) {
 
     String cmd_str = serialDevice->readStringUntil('\n');
     Serial.println("COMMAND: " + cmd_str);
+    {
+        String _kb = cmd_str;
+        while (_kb.endsWith("\r") || _kb.endsWith("\n")) _kb.remove(_kb.length() - 1);
+        if (_kb == "kb cancel") {
+            serialKbText = ""; serialKbCancel = true; serialKbReady = true;
+            serialDevice->print("# ");
+            return;
+        } else if (_kb.startsWith("kb send ")) {
+            serialKbText = _kb.substring(8); serialKbCancel = false; serialKbReady = true;
+            serialDevice->print("# ");
+            return;
+        } else if (_kb == "kb send") {
+            serialKbText = ""; serialKbCancel = false; serialKbReady = true;
+            serialDevice->print("# ");
+            return;
+        }
+    }
     serialCli.parse(cmd_str);
     serialDevice->print("# "); // prompt
 
@@ -60,7 +77,7 @@ void handleSerialCommands(SerialCli &serialCli) {
 }
 
 void _serialCmdsTaskLoop(void *pvParameters) {
-    Serial.begin(115200);
+    Serial.begin(460800);
     while (1) {
         handleSerialCommands(serialCli);
         // handleSerialCommands() runs one command per pass, so a burst queued by
