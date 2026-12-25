@@ -2,6 +2,8 @@
 
 #include <globals.h>
 
+#include "modules/bbh/bbh_capture.h"
+#include "modules/bbh/bbh_jam.h"
 #include "modules/bbh/bbh_profiles.h"
 #include "modules/bbh/bbh_wids.h"
 
@@ -63,6 +65,45 @@ static uint32_t profileRunCallback(cmd *c) {
     return bbhProfiles::run(name);
 }
 
+/*********************
+**  total_denial <seconds>  (F3 — combo WiFi+BLE jam)
+ *********************/
+static uint32_t totalDenialCallback(cmd *c) {
+    Command cmd(c);
+    Argument secArg = cmd.getArgument("seconds");
+    const String sec = secArg.getValue();
+    long seconds = sec.length() ? sec.toInt() : 60;
+    if (seconds <= 0) seconds = 60;
+    bbhJam::totalDenial((uint32_t)seconds * 1000, true);
+    return true;
+}
+
+/*********************
+**  capture list|watch <n>|clear  (F4)
+ *********************/
+static uint32_t captureListCallback(cmd *c) {
+    (void)c;
+    bbhCapture::loadRecords();
+    bbhCapture::listToSerial();
+    return true;
+}
+
+static uint32_t captureWatchCallback(cmd *c) {
+    Command cmd(c);
+    Argument nArg = cmd.getArgument("count");
+    const String nStr = nArg.getValue();
+    int n = nStr.length() ? nStr.toInt() : 3;
+    return bbhCapture::watchTop(n);
+}
+
+static uint32_t captureClearCallback(cmd *c) {
+    (void)c;
+    bbhCapture::clearRecords();
+    bbhCapture::saveRecords();
+    serialDevice->println("captures cleared");
+    return true;
+}
+
 void createBbhCommands(SimpleCLI *cli) {
     Command widsCmd = cli->addCompositeCmd("wids");
     widsCmd.addCommand("scan", widsScanCallback);
@@ -75,4 +116,13 @@ void createBbhCommands(SimpleCLI *cli) {
     profileCmd.addCommand("list", profileListCallback);
     Command runCmd = profileCmd.addCommand("run", profileRunCallback);
     runCmd.addPosArg("name");
+
+    Command tdCmd = cli->addCommand("total_denial", totalDenialCallback);
+    tdCmd.addPosArg("seconds");
+
+    Command capCmd = cli->addCompositeCmd("capture");
+    capCmd.addCommand("list", captureListCallback);
+    Command watchCmd = capCmd.addCommand("watch", captureWatchCallback);
+    watchCmd.addPosArg("count");
+    capCmd.addCommand("clear", captureClearCallback);
 }

@@ -1,6 +1,6 @@
 # BBH HCK — Serial Protocol Specification
 
-**Version:** 1.2 · **Date:** 2026-12-25 · **Status:** canonical
+**Version:** 1.3 · **Date:** 2026-12-25 · **Status:** canonical
 **Audited from:** firmware `bbh-hck@38d73b85` (Bruce 1.17 baseline) ↔ app `bbh-bruce-remote@4752d7a`
 **Mirror:** `bbh-bruce-remote/docs/PROTOCOL.md` (copy — update both in the same PR; this file is the source of truth)
 
@@ -56,7 +56,7 @@
 | Settings | `settings_commands.cpp` | `factory_reset set,tings` |
 | BadUSB | `badusb_commands.cpp` | `badusb run_from_file <path>` · `badusb run_from_buffer` — **ungated di BBH HCK**: fallback BLE HID (`hid_ble`) saat tanpa `USB_as_HID` |
 | Keyboard | intercept di `serialcmds.cpp` | `kb send [text]` · `kb cancel` |
-| BBH Tools | `bbh_commands.cpp` | `wids scan\|show\|clear\|dump [path]` · `profile list\|run <name>` — fase 1 (F1/F2) |
+| BBH Tools | `bbh_commands.cpp` | `wids scan\|show\|clear\|dump [path]` · `profile list\|run <name>` · `total_denial <sec>` · `capture list\|watch <n>\|clear` — fase 1+2 |
 
 > Aturan **backToMenu**: command yang *bukan* `nav*`/`option*` → firmware kembali ke main menu
 > setelah eksekusi (`serialcmds.cpp`).Command `nav` aman dikirim saat feature jalan (tidak memicu backToMenu).
@@ -164,6 +164,10 @@ Feed fw → app (baris teks, pola sama kayak BLESCAN §6):
 | `WIDS` | `WIDS count=<n>` | jumlah record |
 | `WIDS` | `WIDS dev\t<mac>\t<oui>\t<rssi>\t<count>\t<type>` | record per device (spec line) |
 | `WIDS` | `WIDS det\t<mac>\t<ssid>\tch<channel>\t<flag>` | detail (evil-twin? bila terdeteksi) |
+| `JAM` | `JAM state=<idle\|wifi\|ble\|combo> remaining=<ms>` | progres Total Denial (per detik) |
+| `JAM` | `JAM state=idle remaining=0 cycles=<n>` | jam selesai (jumlah siklus) |
+| `CAPTURE` | `CAPTURE saved <path> handshake <ssid>` | handshake tertangkap + terekam |
+| `CAPTURE` | `CAPTURE rec\t<path>\t<ssid>\t<bssid>\tch<n>\t<status>\t<ts>` | daftar record (`capture list`) |
 
 Step registry v1: `scan` · `deauth_burst` (alias `deauth`) · `capture` · `delay` · `report` (stub F8).
 Profile = `/profiles/*.json` di SD (schema lengkap: `docs/BBH-FEATURES.md` F1).
@@ -276,6 +280,11 @@ Dipicu `webui` command / startup app `WebUI`.
 ---
 
 ## 13. Changelog
+
+- **v1.3 (2026-12-25)** — fase 2 BBH-FEATURES: `total_denial <sec>` (F3, feed `JAM`),
+  `capture list|watch <n>|clear` (F4, feed `CAPTURE`, record `/captures.json`),
+  Payload Manager += kategori `/BadUSB/<cat>/` + transport label dinamis (F5),
+  push payload via `write <path> <size>` (sudah ada). Module: `bbh_jam`, `bbh_capture`.
 
 - **v1.2 (2026-12-25)** — fase 1 BBH-FEATURES: CLI `wids scan|show|clear|dump` +
   `profile list|run` (`bbh_commands.cpp`), feed `PROFILE`/`WIDS` (§6b), menu BBH Tools

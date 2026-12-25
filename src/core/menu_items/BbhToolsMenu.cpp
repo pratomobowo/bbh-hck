@@ -6,6 +6,7 @@
 #include "modules/badusb_ble/ducky_typer.h"
 #include "modules/ble/BLE_Suite.h"
 #include "modules/ble/ble_spam.h"
+#include "modules/bbh/bbh_jam.h"
 #include "modules/bbh/bbh_profiles.h"
 #include "modules/bbh/bbh_wids.h"
 #include "modules/wifi/wifi_atks.h"
@@ -35,6 +36,7 @@ void BbhToolsMenu::optionsMenu(void) {
 void BbhToolsMenu::jamSuiteMenu(void) {
     while (true) {
         std::vector<Option> localOptions = {
+            {"Total Denial (WiFi+BLE)", [this]() { bbhJam::totalDenialMenu(); } },
             {"Deauth Flood (WiFi)",  []() { deauthFloodAttack(); } },
             {"Beacon Attack (WiFi)", []() { beaconAttack(); }      },
             {"BLE Spam",             []() { spamMenu(); }          },
@@ -75,6 +77,20 @@ void BbhToolsMenu::payloadManagerMenu(void) {
         std::vector<String> files;
         collectPayloadFiles(fs, "/", files);
         if (fs->exists("/BadUSB")) collectPayloadFiles(fs, "/BadUSB", files);
+        // F5: one level of category folders under /BadUSB (recon/, loot/, ...)
+        {
+            File cat = fs->open("/BadUSB");
+            if (cat && cat.isDirectory()) {
+                bool isDir = false;
+                cat.rewindDirectory();
+                String nm = cat.getNextFileName(&isDir);
+                while (nm.length() > 0) {
+                    if (isDir) collectPayloadFiles(fs, "/BadUSB/" + nm, files);
+                    nm = cat.getNextFileName(&isDir);
+                }
+                cat.close();
+            }
+        }
 
         std::vector<Option> localOptions;
         for (const String& path : files) {
@@ -89,7 +105,13 @@ void BbhToolsMenu::payloadManagerMenu(void) {
             localOptions.push_back({"(no .txt/.ducky/.bhd on SD)", []() {}});
         }
         localOptions.push_back({"Back", []() {}});
-        int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, "Payload Manager (BLE HID)");
+#ifdef USB_as_HID
+        const char *kTransport = "USB HID (native)";
+#else
+        const char *kTransport = "BLE HID";
+#endif
+        const String title = String("Payload Manager (") + kTransport + ")";
+        int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, title.c_str());
         if (selected == -1 || selected == (int)localOptions.size() - 1) return;
     }
 }
