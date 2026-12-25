@@ -1,6 +1,6 @@
 # BBH HCK — Serial Protocol Specification
 
-**Version:** 1.4 · **Date:** 2026-12-25 · **Status:** canonical
+**Version:** 1.5 · **Date:** 2026-12-25 · **Status:** canonical
 **Audited from:** firmware `bbh-hck@38d73b85` (Bruce 1.17 baseline) ↔ app `bbh-bruce-remote@4752d7a`
 **Mirror:** `bbh-bruce-remote/docs/PROTOCOL.md` (copy — update both in the same PR; this file is the source of truth)
 
@@ -171,6 +171,8 @@ Feed fw → app (baris teks, pola sama kayak BLESCAN §6):
 | `SENTRY` | `SENTRY ch=<n> frames=<n> ssids=<n> best=<rssi>` | census per channel (hop monitor) |
 | `SENTRY` | `SENTRY done channels=<n>` | hop monitor selesai |
 | `KARMA` | `KARMA known add/del <ssid> (<n> total)` | known-list berubah |
+| `JOURNAL` | `JOURNAL start` … markdown … `JOURNAL end` | laporan engagement (baris markdown apa pun di antara marker dikumpulkan app) |
+| `PROFILE` | `PROFILE list (<n>)` + `PROFILE item <name> \| <n> steps \| <desc> \| <path>` | daftar profile (`profile list`) |
 
 Step registry v1: `scan` · `deauth_burst` (alias `deauth`) · `capture` · `delay` · `report` (stub F8).
 Profile = `/profiles/*.json` di SD (schema lengkap: `docs/BBH-FEATURES.md` F1).
@@ -283,6 +285,9 @@ Dipicu `webui` command / startup app `WebUI`.
 ---
 
 ## 13. Changelog
+
+- **v1.5 (2026-12-25)** — marker `JOURNAL start/end` вокруг markdown report (app bisa
+  kumpulkan report native); `PROFILE list/item` lines terdokumentasi (parser `profile list`).
 
 - **v1.4 (2026-12-25)** — fase 3 BBH-FEATURES (FULL FITUR v1): `sentry <sec>` (F6, feed
   `SENTRY`, census `/sentry.json`), `karma add|del|list|clear` (F7, `/karma_known.json`,

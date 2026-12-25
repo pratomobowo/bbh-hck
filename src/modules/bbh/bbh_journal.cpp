@@ -94,7 +94,9 @@ bool bbhJournal::report(const String &path) {
             Serial.printf("JOURNAL report -> %s (%u events)\n", out.c_str(), (unsigned)total);
         }
     }
+    Serial.println("JOURNAL start");
     Serial.print(md);
+    Serial.println("JOURNAL end");
     log("report.generated", out + " events=" + String((unsigned)total));
     return total > 0;
 }
