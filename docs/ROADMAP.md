@@ -4,6 +4,23 @@ Status per terakhir disentuh: **strip selesai, build hijau, protokol serial komp
 bbh-bruce-remote**. Berikut rencana biar beneran "lebih hebat dari Bruce", bukan cuma "Bruce
 yang lebih ringan".
 
+## Scope produk (arah user, 2026-12-25)
+
+Firmware **BBH HCK** main di tiga ranjang + tools custom:
+
+1. **WiFi attack** — arsenal Bruce 1.17 penuh: handshake capture, beacon/deauth flood, enhanced
+   deauth, raw frame injection, WiFite (Pixie Dust/WPS brute), evil portal, responder, karma,
+   netcut, sniffer, channel/dual-band analyzer, jam detect, SDR, scan hosts, TCP/telnet/SSH/SOCKS4.
+2. **Bluetooth jamming** — software: BLE_Suite connection flood, advertising spam, MITM,
+   protocol fuzzer (radio ESP32 sendiri). Hardware: jammer NRF24 ("Jam & Connect") pernah
+   ke-strip bersama modulnya — **restore jika rig pakai modul NRF24** (pin CS=33 CE=25).
+3. **HID BadUSB** — BLE ducky (badusb_ble/ducky_typer: "Bad BLE"/"BLE Keyboard") + opsi
+   CH9329 UART HID (pin badusb_bus). Batasan: DevKitC V4 tanpa native USB → HID USB murni
+   butuh board S3 (jalur XIAO `~/badusb-xiao`). CLI badusb (run_from_file) masih gate
+   USB_as_HID — perlu dibuka buat jalur CH9329/BLE.
+4. **Tools custom (BBH Tools)** — Jam Suite (WiFi+BLE+combo), Payload Manager (ducky SD/app),
+   WIDS probe tracking, Attack Profiles (JSON), Capture→Report. Detail differentiator di bawah.
+
 ## Keputusan arsitektur (2026-12-25)
 
 - **Firmware = mesin headless.** GA punya UI sendiri; screen mirror (`tft_logger` draw calls)
