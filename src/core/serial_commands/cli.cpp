@@ -38,9 +38,7 @@ void SerialCli::setup() {
     createUtilCommands(&_cli);
     createWifiCommands(&_cli);
 
-#ifdef USB_as_HID
-    createBadUsbCommands(&_cli);
-#endif
+    createBadUsbCommands(&_cli); // callbacks pick native/CH9329 USB HID or BLE HID transport
 #ifndef USE_DUMMY_TFT
     createScreenCommands(&_cli);
 #endif

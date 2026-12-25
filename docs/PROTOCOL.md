@@ -1,6 +1,6 @@
 # BBH HCK — Serial Protocol Specification
 
-**Version:** 1.0 · **Date:** 2026-12-25 · **Status:** canonical
+**Version:** 1.1 · **Date:** 2026-12-25 · **Status:** canonical
 **Audited from:** firmware `bbh-hck@38d73b85` (Bruce 1.17 baseline) ↔ app `bbh-bruce-remote@4752d7a`
 **Mirror:** `bbh-bruce-remote/docs/PROTOCOL.md` (copy — update both in the same PR; this file is the source of truth)
 
@@ -54,7 +54,7 @@
 | LED/screen | `led_commands.cpp`, `screen_commands.cpp` | `r,ed g,reen b,lue rgb hex br,ight,ness effect off clock` |
 | Power | `power_commands.cpp` | `poweroff reboot sleep off` |
 | Settings | `settings_commands.cpp` | `factory_reset set,tings` |
-| BadUSB | `badusb_commands.cpp` | `run_from_file run_from_buffer` (gate `USB_as_HID`) |
+| BadUSB | `badusb_commands.cpp` | `badusb run_from_file <path>` · `badusb run_from_buffer` — **ungated di BBH HCK**: fallback BLE HID (`hid_ble`) saat tanpa `USB_as_HID` |
 | Keyboard | intercept di `serialcmds.cpp` | `kb send [text]` · `kb cancel` |
 
 > Aturan **backToMenu**: command yang *bukan* `nav*`/`option*` → firmware kembali ke main menu
@@ -259,6 +259,9 @@ Dipicu `webui` command / startup app `WebUI`.
 ## 13. Changelog
 
 - **v1.0 (2026-12-25)** — spec initial dari audit penuh dua repo: fw `38d73b85` (baseline strip
+- **v1.1 (2026-12-25)** — `badusb run_from_file/run_from_buffer` ungated di BBH HCK (fallback
+  BLE HID); menu main tambah **BBH Tools** (Jam Suite + Payload Manager) — wire format tidak
+  berubah, hanya daftar menu & command yang hidup. Audit base: fw `bb74623f` (merge Bruce dev).
   BBH HCK di atas Bruce 1.17), app `4752d7a`. Mencakup: transport, command reference
   (menu API + inventaris CLI), optionsJSON schema, line classification, RAMLOG, BLESCAN,
   screen mirror packet format, keyboard bridge, flashing, Web UI.

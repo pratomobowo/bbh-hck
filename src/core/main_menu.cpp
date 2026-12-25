@@ -4,9 +4,10 @@
 #include <globals.h>
 
 MainMenu::MainMenu() {
-    // BBH HCK: WiFi-first main menu. Stripped: RF, NRF24, LoRa, FM,
-    // IR, Ethernet, RFID, Scripts, Others, WireTools.
+    // BBH HCK: WiFi-first main menu + BBH Tools (jam suite, ducky payloads).
+    // Stripped: RF, NRF24, LoRa, FM, IR, Ethernet, RFID, Scripts, Others, WireTools.
     _menuItems = {
+        &bbhToolsMenu,
         &wifiMenu,
         &bleMenu,
         &gpsMenu,

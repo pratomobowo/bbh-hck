@@ -18,8 +18,13 @@ Firmware **BBH HCK** main di tiga ranjang + tools custom:
    CH9329 UART HID (pin badusb_bus). Batasan: DevKitC V4 tanpa native USB → HID USB murni
    butuh board S3 (jalur XIAO `~/badusb-xiao`). CLI badusb (run_from_file) masih gate
    USB_as_HID — perlu dibuka buat jalur CH9329/BLE.
-4. **Tools custom (BBH Tools)** — Jam Suite (WiFi+BLE+combo), Payload Manager (ducky SD/app),
-   WIDS probe tracking, Attack Profiles (JSON), Capture→Report. Detail differentiator di bawah.
+4. **Tools custom (BBH Tools)** — menu `BbhToolsMenu` ("BBH Tools", item pertama main menu):
+   - [x] **Jam Suite v1** — Deauth Flood, Beacon Attack, BLE Spam, BLE DoS Suite (orchestrate
+         arsenal existing; combo simultan + radio arbiter = roadmap)
+   - [x] **Payload Manager v1** — list `.txt/.ducky/.bhd` dari SD root + `/BadUSB`, run via
+         BLE HID (`ducky_startKb(hid_ble)` + `key_input`); CLI `badusb run_from_file` di-ungate
+         dengan fallback BLE
+   - [ ] WIDS probe tracking, Attack Profiles (JSON), Capture→Report (next)
 
 ## Keputusan arsitektur (2026-12-25)
 

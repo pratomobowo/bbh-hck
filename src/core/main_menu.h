@@ -3,6 +3,7 @@
 
 #include <MenuItemInterface.h>
 
+#include "menu_items/BbhToolsMenu.h"
 #include "menu_items/BleMenu.h"
 #include "menu_items/ClockMenu.h"
 #include "menu_items/ConfigMenu.h"
@@ -12,6 +13,7 @@
 #include "menu_items/WifiMenu.h"
 class MainMenu {
 public:
+    BbhToolsMenu bbhToolsMenu;
     FileMenu fileMenu;
     BleMenu bleMenu;
     ClockMenu clockMenu;

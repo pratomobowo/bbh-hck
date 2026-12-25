@@ -32,16 +32,14 @@ uint32_t badusbFileCallback(cmd *c) {
     key_input(*fs, filepath, hid_usb);
     delete hid_usb;
     hid_usb = nullptr;
+#else
+    // BBH HCK: no native USB HID on the DevKitC — run the payload over BLE HID.
+    ducky_startKb(hid_ble, true); // self-allocates hid_ble when nullptr
+    key_input(*fs, filepath, hid_ble);
+#endif
 
     // TODO: need to reinit serial when finished
-    // Kb.end();
-    // USB.~ESPUSB(); // Explicit call to destructor
-    // serialDevice->begin(115200);
-
     return true;
-#else
-    return false;
-#endif
 #else
     return false;
 #endif
@@ -65,13 +63,14 @@ uint32_t badusbBufferCallback(cmd *c) {
     key_input(PSRamFS, tmpfilepath, hid_usb);
     delete hid_usb;
     hid_usb = nullptr;
+#else
+    // BBH HCK: run the serial-buffered payload over BLE HID.
+    ducky_startKb(hid_ble, true);
+    key_input(PSRamFS, tmpfilepath, hid_ble);
+#endif
 
     PSRamFS.remove(tmpfilepath);
     return true;
-#else
-    PSRamFS.remove(tmpfilepath);
-    return false;
-#endif
 #else
     return false;
 #endif
