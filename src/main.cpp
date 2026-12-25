@@ -170,6 +170,7 @@ volatile int tftHeight = TFT_WIDTH;
 
 #include "core/bus_HAL.h"
 #include "core/display.h"
+#include "core/epaper.h"
 #include "core/led_control.h"
 #include "core/mykeyboard.h"
 #include "core/sd_functions.h"
@@ -419,6 +420,11 @@ void init_clock() {
 void init_led() {
 #ifdef HAS_RGB_LED
     beginLed();
+#if defined(BRUCE_LED_MASTER_TOGGLE)
+    // Reaper: the rear red LED rail follows its own toggle (independent of the
+    // WS2812 chain); this runs after ioExpander.init() lit it.
+    applyBackLed(bruceConfig.backLedEnabled);
+#endif
 #endif
 }
 
@@ -475,6 +481,7 @@ void setup() {
     // bruceConfig is not read yet.. just to show something on screen due to long boot time
     tft.setTextColor(TFT_PURPLE, TFT_BLACK);
     tft.drawCentreString("Booting", tft.width() / 2, tft.height() / 2, 1);
+    epaperStartRefreshTask(); // e-paper only: pushes the framebuffer to the glass (core/epaper.h)
     RAM_LOG("first-display-elem"); // first element drawn on screen
 
     _pre_storage_gpio();

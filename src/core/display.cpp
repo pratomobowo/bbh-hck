@@ -1,8 +1,9 @@
 #include "display.h"
 #include "core/ram_profile.h"
-#include "hal/power/gauge.h"
+#include "epaper.h"
 #include "core/wifi/webInterface.h" // for server
 #include "core/wifi/wg.h"           //for isConnectedWireguard to print wireguard lock
+#include "hal/power/gauge.h"
 #include "mykeyboard.h"
 #include "settings.h" //for timeStr
 #include "utils.h"
@@ -43,34 +44,79 @@ bool __attribute__((weak)) isCharging() { return hal_gauge_is_charging(); }
 ** Function name: displayScrollingText
 ** Description:   Scroll large texts into screen
 ***************************************************************************************/
+// E-paper can't animate: every step costs a panel refresh, so scroll less often and
+// further per step.
+#if defined(E_PAPER_DISPLAY)
+#define SCROLL_TEXT_INTERVAL_MS 2000
+#define SCROLL_TEXT_STEP 5
+#else
+#define SCROLL_TEXT_INTERVAL_MS 200
+#define SCROLL_TEXT_STEP 1
+#endif
+
 void displayScrollingText(const String &text, Opt_Coord &coord, bool highlight) {
     int len = text.length();
     String displayText = text + "        "; // Add spaces for smooth looping
     int scrollLen = len + 8;                // Full text plus space buffer
     static int i = 0;
     static long _lastmillis = 0;
-    if (highlight) tft.setTextColor(coord.bgcolor, coord.fgcolor);
-    else tft.setTextColor(coord.fgcolor, coord.bgcolor);
+    uint16_t fg = highlight ? coord.bgcolor : coord.fgcolor;
+    uint16_t bg = highlight ? coord.fgcolor : coord.bgcolor;
+    tft.setTextColor(fg, bg);
     if (len < coord.size) {
         // Text fits within limit, no scrolling needed
         return;
-    } else if (millis() > _lastmillis + 200) {
+    } else if (millis() > _lastmillis + SCROLL_TEXT_INTERVAL_MS) {
         String scrollingPart =
             displayText.substring(i, i + (coord.size - 1)); // Display charLimit characters at a time
-        tft.fillRect(
-            coord.x,
-            coord.y,
-            (coord.size - 1) * LW * tft.getTextSize(),
-            LH * tft.getTextSize(),
-            highlight ? coord.fgcolor : bruceConfig.bgColor
-        ); // Clear display area
+        // Clear the previous text before printing the new one, on the same background the
+        // text is printed on.
+        tft.fillRect(coord.x, coord.y, (coord.size - 1) * LW * tft.getTextSize(), LH * tft.getTextSize(), bg);
         tft.setCursor(coord.x, coord.y);
         tft.print(scrollingPart);
-        if (i >= scrollLen - coord.size) i = -1; // Loop back
         _lastmillis = millis();
-        i++;
-        if (i == 1) _lastmillis = millis() + 1000;
+        if (i == 0) _lastmillis += 1000;        // linger on the start of the text
+        if (i >= scrollLen - coord.size) i = 0; // Loop back
+        else {
+            i += SCROLL_TEXT_STEP;
+            if (i > scrollLen - coord.size) i = scrollLen - coord.size; // last step lands on the end
+        }
     }
+}
+
+/***************************************************************************************
+** Function name: drawGradientButton
+** Description:   Rounded button with a vertical gradient fill and a 1px border: the submenu items and the
+**                touch footer buttons. The fill is built from the same rounded rectangle as the border (two
+**                rounded caps plus plain bands between them), so no gradient is ever painted outside the
+* corners.
+***************************************************************************************/
+static void drawGradientButton(
+    int x, int y, int w, int h, uint16_t topColor, uint16_t bottomColor, uint16_t borderColor, int maxRadius
+) {
+    const int r = min(maxRadius, h / 2);
+#if defined(E_PAPER_DISPLAY)
+    // E-paper is 1-bit: blended colours get thresholded into specks, so plain background instead.
+    tft.fillRoundRect(x, y, w, h, r, bruceConfig.bgColor);
+#else
+    const int midTop = y + r;
+    const int midH = h - 2 * r;
+    if (midH < r || midH < 2) {
+        // too short for a banded gradient: single rounded fill in the mid colour
+        tft.fillRoundRect(x, y, w, h, r, blendColors(topColor, bottomColor, 128));
+    } else {
+        tft.fillRoundRect(x, y, w, 2 * r, r, blendColors(topColor, bottomColor, 0));
+        tft.fillRoundRect(x, y + h - 2 * r, w, 2 * r, r, blendColors(topColor, bottomColor, 255));
+        const int bands = min(6, midH);
+        for (int band = 0; band < bands; band++) {
+            const uint8_t amount = static_cast<uint8_t>((band * 255) / max(1, bands - 1));
+            const int y0 = midTop + (midH * band) / bands;
+            const int y1 = midTop + (midH * (band + 1)) / bands;
+            tft.fillRect(x, y0, w, y1 - y0, blendColors(topColor, bottomColor, amount));
+        }
+    }
+#endif
+    tft.drawRoundRect(x, y, w, h, r, borderColor);
 }
 
 /***************************************************************************************
@@ -79,21 +125,97 @@ void displayScrollingText(const String &text, Opt_Coord &coord, bool highlight) 
 ***************************************************************************************/
 void TouchFooter(uint16_t color) {
 #if defined(HAS_TOUCH)
-    tft.drawRoundRect(
-        BORDER_OFFSET_FROM_SCREEN_EDGE,
-        tftHeight + BORDER_OFFSET_FROM_SCREEN_EDGE - 3,
-        tftWidth - 2 * BORDER_OFFSET_FROM_SCREEN_EDGE,
-        TOUCH_FOOTER_HEIGHT - BORDER_OFFSET_FROM_SCREEN_EDGE + 3,
-        FP + 4,
-        color
-    );
+    const int third = tftWidth / 3;
+    const int gap = 2;
+    // Fixed size, ending 1 px above the bottom of the screen; the main border stays clear of them
+    // (BORDER_OFFSET_BOTTOM).
+    const int top = tftHeight - 1;
+    const int height = TOUCH_FOOTER_HEIGHT;
     tft.setTextColor(color);
     tft.setTextSize(FM);
-    tft.drawCentreString("PREV", tftWidth / 6, tftHeight + BORDER_OFFSET_FROM_SCREEN_EDGE - 1, 1);
-    tft.drawCentreString("SEL", tftWidth / 2, tftHeight + BORDER_OFFSET_FROM_SCREEN_EDGE - 1, 1);
-    tft.drawCentreString("NEXT", 5 * tftWidth / 6, tftHeight + BORDER_OFFSET_FROM_SCREEN_EDGE - 1, 1);
+    for (int i = 0; i < 3; i++) {
+        const int left = i == 0 ? BORDER_OFFSET_FROM_SCREEN_EDGE : i * third + gap;
+        const int right = i == 2 ? tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE : (i + 1) * third - gap;
+        String label = i == 0 ? "PREV" : (i == 1 ? "SEL" : "NEXT");
+        drawGradientButton(
+            left,
+            top,
+            right - left,
+            height,
+            blendColors(bruceConfig.bgColor, color, 15),
+            blendColors(bruceConfig.bgColor, color, 60),
+            color,
+            FP + 4
+        );
+        tft.drawCentreString(label, (left + right) / 2, top + (height - (LH - 1) * FM) / 2, 1);
+    }
 #endif
 }
+
+#if defined(HAS_TOUCH)
+static inline bool inRect(int px, int py, int x, int y, int w, int h) {
+    return px >= x && px < x + w && py >= y && py < y + h;
+}
+
+// Close button rectangle
+#define CLOSE_BTN_W (5 * LW * FM + 4)
+#define CLOSE_BTN_H (LH * FM + 4)
+#define CLOSE_BTN_X (tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - CLOSE_BTN_W)
+#define CLOSE_BTN_Y BORDER_OFFSET_FROM_SCREEN_EDGE
+
+/***************************************************************************************
+** Function name: drawCloseButton
+** Description:   Close button in the top-right corner (a drawn X, not text). It fills the same rectangle
+**                that loopOptions() hit-tests as the close tap zone (CLOSE_BTN_* macros).
+***************************************************************************************/
+static void drawCloseButton() {
+    const int w = CLOSE_BTN_W;
+    const int h = CLOSE_BTN_H;
+    // Flush with the main border
+    const int x = CLOSE_BTN_X;
+    const int y = CLOSE_BTN_Y;
+
+    tft.fillRoundRect(x, y, w, h, 5, bruceConfig.bgColor);
+    tft.drawRoundRect(x, y, w, h, 5, bruceConfig.priColor);
+
+    // X centred in the button
+    const int cx = x + w / 2;
+    const int cy = y + h / 2;
+    const int r = max(3, h / 4);
+    for (int o = 0; o < 2; o++) {
+        tft.drawLine(cx - r, cy - r + o, cx + r, cy + r + o, bruceConfig.priColor);
+        tft.drawLine(cx - r, cy + r + o, cx + r, cy - r + o, bruceConfig.priColor);
+    }
+}
+
+// Page up/down buttons gradient fill like the sub menu items with a triangle and drawn faded when not usable.
+static void drawPageButton(int x, int y, int w, int h, bool up, bool enabled) {
+    const uint16_t pri = bruceConfig.priColor;
+    const uint16_t bg = bruceConfig.bgColor;
+#if defined(E_PAPER_DISPLAY)
+    const uint16_t color = pri;
+#else
+    const uint16_t color = enabled ? pri : blendColors(bg, pri, 60);
+#endif
+    // The up button gradient is reversed
+    const uint16_t dark = blendColors(bg, pri, enabled ? 15 : 5);
+    const uint16_t light = blendColors(bg, pri, enabled ? 60 : 20);
+    drawGradientButton(x, y, w, h, up ? light : dark, up ? dark : light, color, 5);
+    const int cx = x + w / 2;
+    const int cy = y + h / 2;
+    const int tri = 7;
+#if defined(E_PAPER_DISPLAY)
+    // A faded colour does not survive 1-bit: a button that cannot be used gets an outlined arrow instead
+    if (!enabled) {
+        if (up) tft.drawTriangle(cx, cy - tri, cx - tri, cy + tri - 2, cx + tri, cy + tri - 2, pri);
+        else tft.drawTriangle(cx, cy + tri, cx - tri, cy - tri + 2, cx + tri, cy - tri + 2, pri);
+        return;
+    }
+#endif
+    if (up) tft.fillTriangle(cx, cy - tri, cx - tri, cy + tri - 2, cx + tri, cy + tri - 2, color);
+    else tft.fillTriangle(cx, cy + tri, cx - tri, cy - tri + 2, cx + tri, cy - tri + 2, color);
+}
+#endif
 /***************************************************************************************
 ** Function name: TouchFooter
 ** Description:   Draw touch screen footer
@@ -275,7 +397,7 @@ int8_t displayMessage(
 
     tft.setTextDatum(BC_DATUM);
     int16_t buttonHeight = LH * FM + 4;
-    int16_t buttonY = tftHeight - buttonHeight - BORDER_OFFSET_FROM_SCREEN_EDGE;
+    int16_t buttonY = tftHeight - buttonHeight - BORDER_OFFSET_BOTTOM;
     int16_t buttonWidth = tftWidth / 3 - BORDER_PAD_X;
 
     int8_t totalButtons = (leftButton ? 1 : 0) + (centerButton ? 1 : 0) + (rightButton ? 1 : 0);
@@ -539,6 +661,32 @@ void padprintln(double n, int digits, int16_t padx) {
     tft.println(n, digits);
 }
 
+// Submenu marquee state, shared between drawSubmenu() (which computes it) and loopOptions()
+// (which re-draws the selected row whenever the scroll offset is due to change).
+static bool s_submenuMarqueeActive = false;  // selected label is too long and is scrolling
+static uint32_t s_submenuMarqueeNextMs = 0;  // millis() at which the scroll offset next changes
+static uint32_t s_submenuMarqueeStartMs = 0; // millis() when the current selection started
+static int s_submenuMarqueeIndex = -1;       // selection the marquee timing belongs to
+static int s_submenuViewFirst = -1;          // first visible row of the item list; -1 = not set up yet
+
+#if defined(HAS_TOUCH)
+static const int SUBMENU_MAX_ROWS = 16;
+static int s_subRows = 0;                    // number of visible menu item rows
+static int s_subFirst = 0;                   // option index shown in the first row
+static int s_subCardX = 0, s_subCardW = 0;   // item column
+static int s_subPitch = 1;                   // item height + gap
+static int s_subRowY[SUBMENU_MAX_ROWS];      // top of each visible item row
+static int s_subUpRow = 0, s_subDownRow = 0; // first row after a page up / page down
+// First visible row needed by touch scrolling; -1 = automatic (keep the selected item visible).
+// Scrolling moves whole rows only, so items are never clipped and nothing extra needs repainting.
+static int s_subScrollRow = -1;
+// Touch devices open submenus with nothing selected, a tap picks and activates an item in one step.
+// A button/footer press shows the selection again so it can be moved and activated as usual.
+static bool s_subHideSelection = false;
+// The close button and touch footer are static and drawn once when the menu opens.
+static bool s_submenuChromeDrawn = false;
+#endif
+
 /*********************************************************************
 **  Function: loopOptions
 **  Where you choose among the options in menu
@@ -548,13 +696,26 @@ int loopOptions(
     bool letterShortcuts, uint16_t pageJumpSize, bool border, bool compact
 ) {
     if (options.empty()) return -1;
+    // Submenus and regular (non-compact) menus use the menu from drawSubmenu()
+    // Compact menus and the main menu keep the plain drawOptions().
+    const bool itemList = menuType == MENU_TYPE_SUBMENU || (menuType == MENU_TYPE_REGULAR && !compact);
 
-    bool useTapToSelect = menuType == MENU_TYPE_REGULAR ||
+    // Tap an item to select it, tap it again to enter it (see the tap handling below).
+    bool useTapToSelect = menuType == MENU_TYPE_REGULAR || menuType == MENU_TYPE_SUBMENU ||
                           (bruceConfig.mainMenuStyle == MAIN_MENU_GRID && menuType == MENU_TYPE_MAIN);
-    if (menuType == MENU_TYPE_SUBMENU) {
+    if (itemList) {
         useTapToSelect = false;
+#if defined(HAS_TOUCH)
+        touchZoneOutsideFooterEnabled = false;
+#else
         touchZoneOutsideFooterEnabled = true;
+#endif
     }
+
+    // E-paper: partial refreshes leave ghosts of the previous screen behind. Entering (or
+    // coming back to) the main menu or a submenu repaints the whole glass once instead;
+    // the screen itself is cleared by drawMainBorder() below. No-op on other displays.
+    if (menuType == MENU_TYPE_MAIN || menuType == MENU_TYPE_SUBMENU) epaperRequestFullRefresh();
 
     bool prevTouchZoneOutsideFooterEnabled = touchZoneOutsideFooterEnabled;
     if (useTapToSelect) touchZoneOutsideFooterEnabled = false;
@@ -606,21 +767,23 @@ int loopOptions(
                 BORDER_OFFSET_FROM_SCREEN_EDGE,
                 BORDER_OFFSET_FROM_SCREEN_EDGE,
                 tftWidth - 2 * BORDER_OFFSET_FROM_SCREEN_EDGE,
-                tftHeight - 2 * BORDER_OFFSET_FROM_SCREEN_EDGE,
+                tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - BORDER_OFFSET_BOTTOM,
                 5,
                 bruceConfig.bgColor
             );
     }
     if (index >= options.size()) index = 0;
     bool firstRender = true;
+    bool tapActivate = false; // A touch tap on an item, activate it like pressing Enter/SEL
     unsigned long menuOpenTs =
         0; // timestamp when this menu was first rendered (per-invocation, not shared across nested menus)
 #if defined(HAS_TOUCH)
     bool showEscButton = useTapToSelect && menuType == MENU_TYPE_REGULAR;
-    const int escW = 5 * LW * FM + 4;
-    const int escH = LH * FM + 4;
-    const int escX = tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - 2 - escW;
-    const int escY = BORDER_OFFSET_FROM_SCREEN_EDGE + 2;
+    // Submenu touch state - one "touch" = samples less than 250 ms apart.
+    uint32_t subLastTouchMs = 0;
+    int subPrevIndex = -1;         // selection at the last redraw (detects selection changes made by buttons)
+    s_subScrollRow = -1;           // start with the view following the selection
+    s_subHideSelection = itemList; // touch: nothing is selected until a button press moves the selection
 #endif
     if (!compact) drawMainBorder();
     while (1) {
@@ -651,8 +814,27 @@ int loopOptions(
                 renderedByLambda = options[index].hover(options[index].hoverPointer, true);
 
             if (!renderedByLambda) {
-                if (menuType == MENU_TYPE_SUBMENU) drawSubmenu(index, options, subText);
-                else
+                if (itemList) {
+                    if (firstRender) {
+                        s_submenuMarqueeIndex = -1; // restart marquee for a freshly opened menu
+                        s_submenuViewFirst = -1;    // and place the view again
+#if defined(HAS_TOUCH)
+                        s_submenuChromeDrawn =
+                            false; // the screen was cleared: draw close button/footer again
+#endif
+                    }
+#if defined(HAS_TOUCH)
+                    if (index != subPrevIndex) {
+                        if (subPrevIndex >=
+                            0) { // buttons/encoder/footer moved the selection: show it and its row
+                            s_subHideSelection = false;
+                            s_subScrollRow = -1;
+                        }
+                        subPrevIndex = index;
+                    }
+#endif
+                    drawSubmenu(index, options, subText);
+                } else
                     coord = drawOptions(
                         index,
                         options,
@@ -669,10 +851,59 @@ int loopOptions(
             redraw = false;
         }
 
+        // Submenu marquee: the selected label scrolls over time, so repaint just that item
+        // each time the scroll offset is due to change (no full-screen redraw / flicker).
+        if (itemList && !redraw && s_submenuMarqueeActive &&
+            static_cast<int32_t>(millis() - s_submenuMarqueeNextMs) >= 0) {
+            drawSubmenu(index, options, subText, true);
+        }
+
 #if defined(HAS_TOUCH)
+        if (itemList) {
+            if (touchPoint.pressed) {
+                const uint32_t now = millis();
+                const bool fresh = now - subLastTouchMs > 250; // only the first sample of a touch
+                subLastTouchMs = now;
+                const int tx = touchPoint.x, ty = touchPoint.y;
+                touchPoint.pressed = false; // consumed here, skip the generic handlers below
+
+                if (fresh) {
+                    if (inRect(tx, ty, CLOSE_BTN_X, CLOSE_BTN_Y, CLOSE_BTN_W, CLOSE_BTN_H)) {
+                        EscPress = true;
+                    } else if (
+                        s_pageUpVisible && inRect(tx, ty, s_pageUpX, s_pageUpY, s_pageUpW, s_pageUpH)
+                    ) {
+                        s_subScrollRow = s_subUpRow; // one page up
+                        redraw = true;
+                    } else if (
+                        s_pageDownVisible &&
+                        inRect(tx, ty, s_pageDownX, s_pageDownY, s_pageDownW, s_pageDownH)
+                    ) {
+                        s_subScrollRow = s_subDownRow; // one page down
+                        redraw = true;
+                    } else if (tx >= s_subCardX && tx < s_subCardX + s_subCardW) {
+                        for (int r = 0; r < s_subRows; r++) {
+                            const int idx = s_subFirst + r;
+                            if (idx >= static_cast<int>(options.size())) break;
+                            if (ty >= s_subRowY[r] && ty < s_subRowY[r] + s_subPitch) {
+                                if (options[idx].enabled) {
+                                    // A tap selects and activates in one step, through the same code as the
+                                    // SEL button below. SelPress is not used: the input task clears the
+                                    // button flags every cycle, so it could be gone before it is checked. No
+                                    // redraw first the action replaces the screen anyway.
+                                    index = idx;
+                                    tapActivate = true;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Tap the "[ x ]" close button to fire EscPress, same as the top-left zone used to.
-        if (showEscButton && touchPoint.pressed && touchPoint.x >= escX && touchPoint.x < escX + escW &&
-            touchPoint.y >= escY && touchPoint.y < escY + escH) {
+        if (showEscButton && touchPoint.pressed &&
+            inRect(touchPoint.x, touchPoint.y, CLOSE_BTN_X, CLOSE_BTN_Y, CLOSE_BTN_W, CLOSE_BTN_H)) {
             EscPress = true;
             touchPoint.pressed = false;
         }
@@ -688,15 +919,14 @@ int loopOptions(
             }
         }
         if (touchPoint.pressed) {
-            if (s_pageUpVisible && touchPoint.x >= s_pageUpX && touchPoint.x < s_pageUpX + s_pageUpW &&
-                touchPoint.y >= s_pageUpY && touchPoint.y < s_pageUpY + s_pageUpH) {
+            if (s_pageUpVisible &&
+                inRect(touchPoint.x, touchPoint.y, s_pageUpX, s_pageUpY, s_pageUpW, s_pageUpH)) {
                 index = s_pageUpTargetIndex;
                 redraw = true;
                 touchPoint.pressed = false;
             } else if (
-                s_pageDownVisible && touchPoint.x >= s_pageDownX &&
-                touchPoint.x < s_pageDownX + s_pageDownW && touchPoint.y >= s_pageDownY &&
-                touchPoint.y < s_pageDownY + s_pageDownH
+                s_pageDownVisible &&
+                inRect(touchPoint.x, touchPoint.y, s_pageDownX, s_pageDownY, s_pageDownW, s_pageDownH)
             ) {
                 index = s_pageDownTargetIndex;
                 redraw = true;
@@ -756,7 +986,7 @@ int loopOptions(
             }
         }
 
-        if (menuType == MENU_TYPE_REGULAR) {
+        if (menuType == MENU_TYPE_REGULAR && !itemList) {
             String txt = options[index].label;
             displayScrollingText(txt, coord, true);
         }
@@ -792,6 +1022,20 @@ int loopOptions(
             }
         }
 
+#if defined(HAS_TOUCH)
+        // Nothing is highlighted yet on touch devices, the first Prev/Next/Up/Down press only shows the
+        // selection (on the item the menu opened with), so the press that moved it away from the first item
+        // is not wasted.
+        if (itemList && s_subHideSelection && (PrevPress || NextPress || UpPress || DownPress)) {
+            check(PrevPress);
+            check(NextPress);
+            check(UpPress);
+            check(DownPress);
+            s_subHideSelection = false;
+            s_subScrollRow = -1;
+            redraw = true;
+        }
+#endif
 #ifdef HAS_ENCODER
         int32_t rotarySteps = drainRotarySteps();
         if (rotarySteps != 0) {
@@ -883,7 +1127,9 @@ int loopOptions(
         // Allow a short grace period for the user to release the button first.
         static const unsigned long MENU_SELECT_IGNORE_MS = 600; // ms to ignore SEL after menu opens
 
-        if (forceMenuOption >= 0 || (millis() - menuOpenTs > MENU_SELECT_IGNORE_MS && check(SelPress))) {
+        if (forceMenuOption >= 0 || tapActivate ||
+            (millis() - menuOpenTs > MENU_SELECT_IGNORE_MS && check(SelPress))) {
+            tapActivate = false;
             uint16_t chosen = index;
             if (forceMenuOption >= 0) {
                 chosen = forceMenuOption;
@@ -894,7 +1140,8 @@ int loopOptions(
             Serial.println("Selected: " + String(options[chosen].label));
             menuActive = false; // the feature (or its own list) owns the screen now
             RAM_LOG("feature-start");
-            options[chosen].operation();
+            auto op = options[chosen].operation; // UAF fix (dev): options vector can move inside op()
+            if (op) op();
             forceMenuOption = -1; // drop a selection sent while the feature ran
             break;
         }
@@ -904,6 +1151,12 @@ int loopOptions(
     }
 
     RotaryNetSteps = 0; // reset rotary steps to avoid unexpected jumps in the next menu
+#if defined(HAS_TOUCH)
+    s_pageUpVisible = false;
+    s_pageDownVisible = false;
+    s_subScrollRow = -1;
+    s_subHideSelection = false;
+#endif
     touchZoneOutsideFooterEnabled = prevTouchZoneOutsideFooterEnabled;
     menuActive = false;
     return index;
@@ -923,7 +1176,7 @@ void progressHandler(int progress, size_t total, const String &message) {
             BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
             STATUS_BAR_HEIGHT - 3,
             tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-            tftHeight - STATUS_BAR_HEIGHT - BORDER_OFFSET_FROM_SCREEN_EDGE,
+            tftHeight - STATUS_BAR_HEIGHT - BORDER_OFFSET_BOTTOM,
             bruceConfig.bgColor
         );
         tft.drawRect(
@@ -946,6 +1199,19 @@ Opt_Coord drawOptions(
     static int last_init = -1;
 
     Opt_Coord coord;
+
+    // Regular menus use the same item list as submenus (gradient rows, marquee, touch scrolling, page
+    // buttons). Only compact context menus keep the plain text list below.
+    if (!compact) {
+        if (firstRender) {
+            s_submenuViewFirst = -1;
+#if defined(HAS_TOUCH)
+            s_submenuChromeDrawn = false;
+#endif
+        }
+        drawSubmenu(index, options, "", false);
+        return coord;
+    }
 
     int rowHeightPx = FM * LH + 4;
     int32_t margin = 10; // matches Launcher's tftHeight-20 (10px top+bottom) for both border states
@@ -1022,7 +1288,8 @@ Opt_Coord drawOptions(
     int32_t boxW = border ? tftWidth * 0.8 : tftWidth - 2 * BORDER_OFFSET_FROM_SCREEN_EDGE;
     int32_t contentTopY = border ? tftHeight / 2 - totalRows * rowHeightPx / 2 : margin;
     int32_t boxTopY = border ? contentTopY - BORDER_OFFSET_FROM_SCREEN_EDGE : BORDER_OFFSET_FROM_SCREEN_EDGE;
-    int32_t boxH = border ? rowHeightPx * totalRows + 10 : tftHeight - 2 * BORDER_OFFSET_FROM_SCREEN_EDGE;
+    int32_t boxH = border ? rowHeightPx * totalRows + 10
+                          : tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - BORDER_OFFSET_BOTTOM;
 
     // Uncomment to update the statusBar (causes flickering)
     // drawStatusBar();
@@ -1141,11 +1408,7 @@ Opt_Coord drawOptions(
     // update history
     last_index = index;
 #if defined(HAS_TOUCH)
-    int escW = 5 * LW * FM + 4;
-    int escX = tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - 2 - escW;
-    tft.setTextColor(getColorVariation(bruceConfig.priColor), bgcolor);
-    tft.setTextSize(FM);
-    tft.drawString("[ x ]", escX, BORDER_OFFSET_FROM_SCREEN_EDGE + 2, 1);
+    drawCloseButton();
     TouchFooter();
 #endif
     return coord;
@@ -1153,138 +1416,342 @@ Opt_Coord drawOptions(
 
 /***************************************************************************************
 ** Function name: drawSubmenu
-** Description:   Função para desenhar e mostrar as opçoes de contexto
+** Description:   draw a modern styled submenu list.
 ***************************************************************************************/
-void drawSubmenu(int index, std::vector<Option> &options, const char *title) {
-    drawStatusBar();
-    int menuSize = options.size();
-    tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
-    tft.setTextSize(FP);
-    tft.drawPixel(0, 0, 0);
-    tft.fillRect(
-        BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-        STATUS_BAR_HEIGHT,
-        tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-        LH * FP,
-        bruceConfig.bgColor
-    );
-    tft.drawString(title, BORDER_PAD_X, STATUS_BAR_HEIGHT);
+void drawSubmenu(int index, std::vector<Option> &options, const char *title, bool partial) {
+    // partial = true: only repaint the selected item (used to animate the marquee without flicker).
+#if defined(HAS_TOUCH)
+    // The close button covers the battery. Redrawing the battery on every refresh would paint over it,
+    // so it is only drawn with the first draw of a menu (before the close button goes on top).
+    if (!partial) drawStatusBar(!s_submenuChromeDrawn);
+#else
+    if (!partial) drawStatusBar();
+#endif
 
-    int selectedTextSize = options[index].label.length() <= tftWidth / (LW * FG) - 1 ? FG : FM;
-    int selectedTextH = selectedTextSize * LH;
-    int neighborTextH = FM * LH;
-    int rowGap = FP * (LH / 2);
-    int rowPitch = FG * LH + rowGap;
-    int rowClearH = FG * LH + rowGap;
+    const int menuSize = static_cast<int>(options.size());
+    if (menuSize <= 0) return;
+    if (index < 0 || index >= menuSize) index = 0;
 
-    // Keep the title row intact and center the selected option in the remaining content area.
-    int contentTop = STATUS_BAR_HEIGHT + LH * FP + 4;
-    int contentBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - 1;
-    int middle = contentTop + (contentBottom - contentTop) / 2;
-
-    tft.fillRect(
-        BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-        contentTop,
-        tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-        contentBottom - contentTop,
-        bruceConfig.bgColor
-    );
-
-    int spaceAbove = middle - contentTop - neighborTextH / 2;
-    int spaceBelow = contentBottom - middle - neighborTextH / 2;
-    int neighborSpaceEachSide = spaceAbove < spaceBelow ? spaceAbove : spaceBelow;
-    int maxNeighbors = neighborSpaceEachSide > 0 ? neighborSpaceEachSide / rowPitch : 0;
-    int maxByList = (menuSize - 1) / 2;
-    int neighbors = maxNeighbors < maxByList ? maxNeighbors : maxByList;
-    if (neighbors < 0) neighbors = 0;
-
-    tft.setTextSize(FM);
-    for (int k = neighbors; k >= 1; k--) {
-        int idx = ((index - k) % menuSize + menuSize) % menuSize;
-        int itemCenterY = middle - k * rowPitch;
-        int y = itemCenterY - neighborTextH / 2;
-        tft.setTextColor(options[idx].enabled ? bruceConfig.secColor : TFT_DARKGREY);
-        tft.fillRect(
-            BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-            itemCenterY - rowClearH / 2,
-            tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-            rowClearH,
-            bruceConfig.bgColor
-        );
-        tft.drawCentreString(options[idx].label, tftWidth / 2, y, SMOOTH_FONT);
+    // Restart marquee timing when the selection changes.
+    if (index != s_submenuMarqueeIndex) {
+        s_submenuMarqueeIndex = index;
+        s_submenuMarqueeStartMs = millis();
     }
+    s_submenuMarqueeActive = false;
 
-    // Selected item
-    tft.setTextSize(selectedTextSize);
-    tft.setTextColor(options[index].enabled ? bruceConfig.priColor : TFT_DARKGREY);
-    tft.fillRect(
-        BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-        middle - rowClearH / 2,
-        tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-        rowClearH,
-        bruceConfig.bgColor
-    );
-    tft.drawCentreString(options[index].label, tftWidth / 2, middle - selectedTextH / 2, SMOOTH_FONT);
-    tft.drawFastHLine(
-        tftWidth / 2 - strlen(options[index].label.c_str()) * selectedTextSize * LW / 2,
-        middle + selectedTextH / 2 + 1,
-        strlen(options[index].label.c_str()) * selectedTextSize * LW,
-        bruceConfig.priColor
-    );
+    // Vertical submenu list: left aligned, bordered items, gradient-like
+    // backgrounds and a strong visual state for the currently selected item.
+    // The gradient is rendered as several horizontal bands for compatibility
+    // with TFT displays that do not provide a generic gradient primitive.
+    // Spacing scales with the screen: unit is ~2 px on 128 px screens, 4 on 160, 6 on 240+. Every padding
+    // below is a multiple of it so tiny, small and big screens keep the same proportions.
+    const int unit = max(2, min(tftWidth, tftHeight) / 40);
+    // Without a border (theme.border off, or HIDE_BORDER) the menu runs to the screen edge offset, lined up
+    // with the touch footer buttons
+    const bool hasBorder = BORDER_ENABLED;
+    const int menuRowInset = hasBorder ? max(2, unit * 3 / 4) : 0; // gap between the border and the menu rows
+    const int outerX = hasBorder ? BORDER_OFFSET_FROM_SCREEN_EDGE + 2 : BORDER_OFFSET_FROM_SCREEN_EDGE;
+    const int outerW = tftWidth - 2 * outerX;
+    const int itemMargin = outerX + menuRowInset; // distance from screen edge to menu item row (left/right)
+    // Heading band: tighter on small screens (<= 170 px tall), and none at all when there is no title
+    const bool hasTitle = title && title[0];
+    const int titleY = STATUS_BAR_HEIGHT - max(0, 6 - unit);
+    const int titleGap = max(1, unit - 1);
+    int contentTop = titleY + max(2, unit / 2 + 1); // no title: just clear the status bar
+    if (hasTitle) contentTop = titleY + LH * FP + titleGap;
+#if defined(HAS_TOUCH)
+    const int noBorderBottom = tftHeight - 5; // keep a gap above the footer buttons
+#else
+    const int noBorderBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE;
+#endif
+    const int contentBottom =
+        hasBorder ? tftHeight - BORDER_OFFSET_BOTTOM - (itemMargin - BORDER_OFFSET_FROM_SCREEN_EDGE) : noBorderBottom;
+    const int contentH = contentBottom - contentTop;
 
-    tft.setTextSize(FM);
-    for (int k = 1; k <= neighbors; k++) {
-        int idx = (index + k) % menuSize;
-        int itemCenterY = middle + k * rowPitch;
-        int y = itemCenterY - neighborTextH / 2;
-        tft.setTextColor(options[idx].enabled ? bruceConfig.secColor : TFT_DARKGREY);
-        tft.fillRect(
-            BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-            itemCenterY - rowClearH / 2,
-            tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-            rowClearH,
-            bruceConfig.bgColor
-        );
-        tft.drawCentreString(options[idx].label, tftWidth / 2, y, SMOOTH_FONT);
-    }
+    // Always show at least 3 items
+    // Preferred sizing first, if fewer than 3 fit, shrink gap, then row height, then text size.
+#if !defined(HAS_TOUCH)
+    const int minVisible = min(3, menuSize);
+#endif
+    const int textH = FM * LH;
 
-    tft.fillRect(
-        tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE,
-        0,
-        BORDER_OFFSET_FROM_SCREEN_EDGE,
-        tftHeight,
-        bruceConfig.bgColor
-    );
-    tft.fillRect(
-        tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE,
-        index * tftHeight / menuSize,
-        BORDER_OFFSET_FROM_SCREEN_EDGE,
-        tftHeight / menuSize,
-        bruceConfig.priColor
-    );
+    int itemGap = max(2, unit - 1);
+#if defined(HAS_TOUCH)
+    int itemH = (textH + 14) * 5 / 4; // touch - rows are 25% taller so they are easier to hit with a finger
+#else
+    int itemH = textH + 2 * unit + 2; // vertical padding per row scales with the screen
+#endif
+    int visibleItems = contentH / (itemH + itemGap);
 
 #if defined(HAS_TOUCH)
-    tft.setTextColor(getColorVariation(bruceConfig.priColor), bruceConfig.bgColor);
-    // Top-right, matching the "[ x ]" loopOptions()/drawOptions() draw for regular lists, and matching
-    // where touchHeatMap() (utils.cpp) now maps the EscPress zone.
-    int escW = 5 * LW * FM + 4;
-    tft.drawString(
-        "[ x ]", tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - 2 - escW, BORDER_OFFSET_FROM_SCREEN_EDGE + 2, 1
-    );
-    TouchFooter();
+    // Touch - rows never shrink below the finger-friendly height. If fewer than 3 fit, show fewer and scroll.
+    visibleItems = (contentH + itemGap) / (itemH + itemGap); // n rows need n*itemH + (n-1)*gap
+    if (visibleItems < 1) visibleItems = 1;
+#else
+    if (visibleItems < minVisible) {
+        visibleItems = minVisible;
+        itemGap = 3;
+        itemH = (contentH - (visibleItems - 1) * itemGap) / visibleItems;
+        if (itemH < textH + 4) { // still too tight: minimum gap
+            itemGap = 1;
+            itemH = (contentH - (visibleItems - 1) * itemGap) / visibleItems;
+        }
+    }
+#endif
+    // Final pass: gap stays fixed, rows grow so the list fills contentH exactly.
+    itemH = (contentH + itemGap) / visibleItems - itemGap;
+
+#if defined(HAS_TOUCH)
+    // On Touch devices when the list overflows need to reserve space on the right for scroll arrows.
+    const int arrowW = menuSize > visibleItems ? 34 : 0;
+#else
+    const int arrowW = 0;
+#endif
+    // A list that overflows gets a scrollbar at the far right: just inside the border, or at the screen edge
+    // when there is no border. The rows give up only as much width as it needs, plus a 2 px gap.
+    const bool hasScroll = menuSize > visibleItems;
+    const int scrollW = 4;
+    const int scrollX = outerX + outerW - scrollW;
+    const int scrollSpace = hasScroll ? max(0, outerX + outerW - menuRowInset - (scrollX - 2)) : 0;
+    const int itemTextSize = itemH >= textH + 2 ? FM : FP;
+
+    // Keep the selected item visible while scrolling through long submenus. The view only moves when the
+    // selection leaves it (it stays put otherwise); when the menu first opens the selection is centred.
+    const int maxFirstRow = max(0, menuSize - visibleItems);
+    int first = s_submenuViewFirst;
+    if (first < 0) first = index - visibleItems / 2;
+    else if (index < first) first = index;
+    else if (index >= first + visibleItems) first = index - visibleItems + 1;
+    if (first > maxFirstRow) first = maxFirstRow;
+    if (first < 0) first = 0;
+
+#if defined(HAS_TOUCH)
+    // Touch scrolling moves whole rows (the selection stays where it is); -1 = automatic.
+    if (s_subScrollRow >= 0) first = min(s_subScrollRow, maxFirstRow);
+
+    // Publish the row layout for touch hit-testing in loopOptions().
+    s_subRows = min(visibleItems, SUBMENU_MAX_ROWS);
+    s_subFirst = first;
+    s_subCardX = outerX + menuRowInset;
+    s_subCardW = outerW - 2 * menuRowInset - arrowW - scrollSpace;
+    s_subPitch = max(1, (contentH + itemGap) / visibleItems);
+    s_subUpRow = max(0, first - visibleItems);
+    s_subDownRow = min(maxFirstRow, first + visibleItems);
+    for (int r = 0; r < s_subRows; r++) s_subRowY[r] = contentTop + (r * (contentH + itemGap)) / visibleItems;
+#endif
+    s_submenuViewFirst = first; // the next draw keeps this view unless the selection leaves it
+
+    if (!partial) {
+        tft.fillRect(outerX, contentTop, outerW, contentH, bruceConfig.bgColor);
+
+        // Title.
+        tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
+        tft.setTextSize(FP);
+        tft.setTextDatum(TL_DATUM);
+        tft.drawString(title, BORDER_PAD_X, titleY);
+    }
+
+    const uint16_t primary = bruceConfig.priColor;
+    const uint16_t secondary = bruceConfig.secColor;
+    const uint16_t background = bruceConfig.bgColor;
+
+    for (int row = 0; row < visibleItems; row++) {
+        const int idx = first + row;
+        if (idx >= menuSize) break;
+
+#if defined(HAS_TOUCH)
+        const bool selected = idx == index && !s_subHideSelection;
+#else
+        const bool selected = idx == index;
+#endif
+        if (partial && !selected) continue;
+        const bool enabled = options[idx].enabled;
+        const int x = outerX + menuRowInset;
+        const int y = contentTop + (row * (contentH + itemGap)) / visibleItems;
+        const int yNext = contentTop + ((row + 1) * (contentH + itemGap)) / visibleItems;
+        const int h = yNext - y - itemGap;
+        const int w = outerW - 2 * menuRowInset - arrowW - scrollSpace;
+
+        const uint16_t gradientStart =
+            enabled ? selected ? blendColors(background, primary, 150) : blendColors(background, primary, 15)
+                    : blendColors(background, TFT_DARKGREY, 30);
+        const uint16_t gradientEnd =
+            enabled ? selected ? blendColors(background, primary, 250) : blendColors(background, primary, 60)
+                    : blendColors(background, TFT_DARKGREY, 80);
+
+        // Two different things are shown on a row
+        //  - The cursor ("selected" here): the item the user is moving with up/down/scroll: brighter
+        //  gradient, secondary-colour border, dark text;
+        //  - A marked option (Option::selected): the current setting(s), possibly several: a tick on the
+        //  right and secondary-colour text. Option::color, when set, tints the border and text of the item.
+        const bool marked = options[idx].selected;
+        const uint16_t accent = options[idx].hasColor ? options[idx].color : primary;
+        uint16_t borderColor;
+        if (!enabled) borderColor = TFT_DARKGREY;
+        else if (selected) borderColor = secondary;
+        else borderColor = accent;
+
+        drawGradientButton(x, y, w, h, gradientStart, gradientEnd, borderColor, 5);
+#if defined(E_PAPER_DISPLAY)
+        // No filled highlight there: the selection is shown by a thicker border (pri/sec are usually
+        // the same colour).
+        if (selected) {
+            tft.drawRoundRect(x + 1, y + 1, w - 2, h - 2, 4, borderColor);
+            tft.drawRoundRect(x + 2, y + 2, w - 4, h - 4, 3, borderColor);
+        }
+#endif
+
+        tft.setTextSize(itemTextSize);
+        String text = options[idx].label;
+
+        // Long labels: the selected item scrolls (marquee), the others are truncated with "..".
+        const int textPad = 2 * unit; // inner left padding of a row
+        const int textPadR = textPad; // inner right padding matches the left (it is also where the tick sits)
+        const int textX = x + textPad;
+        const int tickW = 16 * min(h, 40) / 34; // tick width, scaled with the row height
+        const int textPadRight =
+            marked ? textPadR + tickW + 6 : textPadR; // marked items keep room for the tick
+        const int charW =
+            6 *
+            itemTextSize; // glyph width of the font drawString() uses below (font 1 = 6 px); LW can differ
+        const int maxChars = max(1, (w - (textX - x) - textPadRight) / charW);
+        const int textLen = static_cast<int>(text.length());
+#if defined(E_PAPER_DISPLAY)
+        const bool marquee = false; // every step would cost a panel refresh
+#else
+        const bool marquee = selected;
+#endif
+        if (textLen > maxChars) {
+            if (marquee) {
+                const int overflow = textLen - maxChars;
+                const uint32_t stepMs = 300;   // time per character shift
+                const uint32_t pauseMs = 1200; // hold at start and at end
+                const uint32_t period = 2 * pauseMs + overflow * stepMs;
+                // Time within the current scroll cycle, from when item was selected.
+                const uint32_t t = (millis() - s_submenuMarqueeStartMs) % period;
+                const int offset =
+                    t < pauseMs ? 0 : (t < pauseMs + overflow * stepMs ? (t - pauseMs) / stepMs : overflow);
+                text = text.substring(offset, offset + maxChars);
+
+                // Schedule the next redraw.
+                const uint32_t nextT = offset >= overflow ? period : pauseMs + (offset + 1) * stepMs;
+                s_submenuMarqueeActive = true;
+                s_submenuMarqueeNextMs = millis() - t + nextT;
+            } else if (maxChars > 2) {
+                text = text.substring(0, maxChars - 2) + "..";
+            } else {
+                text = text.substring(0, maxChars);
+            }
+        }
+
+#if defined(E_PAPER_DISPLAY)
+        // no filled highlight there, so the selected text cannot be drawn in the background colour
+        uint16_t textColor = !enabled ? TFT_DARKGREY : (selected ? accent : (marked ? secondary : accent));
+#else
+        uint16_t textColor =
+            !enabled ? TFT_DARKGREY : (selected ? background : (marked ? secondary : accent));
+#endif
+        tft.setTextColor(textColor);
+        // Compute top-left Y explicitly instead of relying on ML_DATUM, which M5GFX/LovyanGFX/Arduino_GFX
+        // HAL backends omit in drawAlignedString() (causing submenu labels to drop by half a glyph height).
+        tft.setTextDatum(TL_DATUM);
+        tft.drawString(
+            text, textX, y + h / 2 + itemTextSize / 2 - tft.fontHeight(SMOOTH_FONT) / 2, SMOOTH_FONT
+        );
+
+        if (marked) { // Tick at the right end of the row, scaled to the row height (designed for 34 px rows)
+            const int sc = min(h, 40);
+            const int tx =
+                x + w - textPadR * 3 / 4 - 8 * sc / 34; // right end of the tick sits inside the padding
+            const int ty = y + h / 2;
+            const int x0 = tx - 6 * sc / 34, y0 = ty;
+            const int x1 = tx - 2 * sc / 34, y1 = ty + 5 * sc / 34;
+            const int x2 = tx + 8 * sc / 34, y2 = ty - 6 * sc / 34;
+            const int thick = h >= 30 ? 1 : 0; // 3 px strokes on tall rows, 2 px on short ones
+            for (int o = (thick ? -1 : 0); o <= 1; o++) {
+                tft.drawLine(x0, y0 + o, x1, y1 + o, textColor);
+                tft.drawLine(x1, y1 + o, x2, y2 + o, textColor);
+            }
+        }
+    }
+
+    if (partial) return; // marquee tick - nothing changed
+
+    // Thin scrollbar on the right shows the current position in the submenu.
+    // It travels only between the top and bottom of the menu rows (contentTop .. contentTop + contentH).
+    // Height shows how much of the list is on screen, never less than a quarter of the track so it stays
+    // easy to see on small screens.
+    const int indicatorH = min(contentH, max(contentH / 4, contentH * visibleItems / menuSize));
+    const int indicatorTravel = contentH - indicatorH;
+#if defined(HAS_TOUCH)
+    // While scrolled by touch track the first visible row (the selection may be off screen).
+    const int indicatorY =
+        contentTop + (s_subScrollRow >= 0 ? (first * indicatorTravel) / max(1, maxFirstRow)
+                                          : (index * indicatorTravel) / max(1, menuSize - 1));
+#else
+    const int indicatorY = contentTop + (index * indicatorTravel) / max(1, menuSize - 1);
+#endif
+    if (hasScroll) { tft.fillRoundRect(scrollX, indicatorY, scrollW, indicatorH, 2, primary); }
+
+#if defined(HAS_TOUCH)
+    // Page up/down buttons fill the reserved right space, half of the vertical height each.
+    // A button that cannot be used is drawn faded and ignores touch.
+    s_pageUpVisible = false;
+    s_pageDownVisible = false;
+    if (arrowW > 0) {
+        const int colX = outerX + outerW - menuRowInset - scrollSpace - arrowW;
+        const int halfH = contentH / 2;
+
+        s_pageUpVisible = first > 0; // top half
+        s_pageUpX = colX;
+        s_pageUpY = contentTop;
+        s_pageUpW = arrowW;
+        s_pageUpH = halfH;
+        drawPageButton(colX + 2, contentTop, arrowW - 2, halfH - 2, true, s_pageUpVisible);
+
+        s_pageDownVisible = first < maxFirstRow; // bottom half
+        s_pageDownX = colX;
+        s_pageDownY = contentTop + halfH;
+        s_pageDownW = arrowW;
+        s_pageDownH = contentH - halfH;
+        drawPageButton(colX + 2, contentTop + halfH, arrowW - 2, contentH - halfH, false, s_pageDownVisible);
+    }
+
+    // Close button and footer never change so they are drawn once per menu.
+    if (!s_submenuChromeDrawn) {
+        drawCloseButton();
+        TouchFooter();
+        s_submenuChromeDrawn = true;
+    }
 #endif
 }
 
-void drawStatusBar() {
-    uint8_t bat = getBattery();
-    if (bat > 0) drawBatteryStatus(bat);
+void drawStatusBar(bool showBattery) {
+#if defined(HIDE_STATUS_BAR)
+    // Status bar hidden at build time: keep the border, skip battery, separator, clock and icons.
+    if (BORDER_ENABLED) {
+        tft.drawRoundRect(
+            BORDER_OFFSET_FROM_SCREEN_EDGE,
+            BORDER_OFFSET_FROM_SCREEN_EDGE,
+            tftWidth - 2 * BORDER_OFFSET_FROM_SCREEN_EDGE,
+            tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - BORDER_OFFSET_BOTTOM,
+            5,
+            bruceConfig.priColor
+        );
+    }
+    return;
+#endif
+    if (showBattery) {
+        uint8_t bat = getBattery();
+        if (bat > 0) drawBatteryStatus(bat);
+    }
 
     if (bruceConfig.theme.border) {
         tft.drawRoundRect(
             BORDER_OFFSET_FROM_SCREEN_EDGE,
             BORDER_OFFSET_FROM_SCREEN_EDGE,
             tftWidth - 2 * BORDER_OFFSET_FROM_SCREEN_EDGE,
-            tftHeight - 2 * BORDER_OFFSET_FROM_SCREEN_EDGE,
+            tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - BORDER_OFFSET_BOTTOM,
             5,
             bruceConfig.priColor
         );
@@ -1298,8 +1765,8 @@ void drawStatusBar() {
     }
 
     if (clock_set) {
-        setTftDisplay(BORDER_PAD_X, BORDER_PAD_X, bruceConfig.priColor, FP, bruceConfig.bgColor);
-        tft.fillRect(BORDER_PAD_X, BORDER_PAD_X, LW * FP * 10, LH * FP, bruceConfig.bgColor);
+        setTftDisplay(BORDER_PAD_X, STATUS_TEXT_Y, bruceConfig.priColor, FP, bruceConfig.bgColor);
+        tft.fillRect(BORDER_PAD_X, STATUS_TEXT_Y, LW * FP * 10, LH * FP, bruceConfig.bgColor);
 #if defined(HAS_RTC)
         updateTimeStr(_rtc.getTimeStruct());
 #else
@@ -1307,7 +1774,7 @@ void drawStatusBar() {
 #endif
         tft.print(timeStr);
     } else {
-        setTftDisplay(BORDER_PAD_X, BORDER_PAD_X, bruceConfig.priColor, FP, bruceConfig.bgColor);
+        setTftDisplay(BORDER_PAD_X, STATUS_TEXT_Y, bruceConfig.priColor, FP, bruceConfig.bgColor);
         tft.print("BRUCE " + String(BRUCE_VERSION));
     }
 
@@ -1474,7 +1941,7 @@ void drawBatteryStatus(uint8_t bat) {
     const int textClearW = 4 * LW * FP + 4; // fits "100%" / "CHG"
 
     tft.fillRect(battX - textGap - textClearW, battY, textClearW, battH + 1, bruceConfig.bgColor);
-    int textY = BORDER_PAD_X; // top-align with the clock/version text drawn at BORDER_PAD_X
+    int textY = STATUS_TEXT_Y; // top-align with the clock/version text drawn at STATUS_TEXT_Y
 
     tft.setTextSize(FP);
     if (charging) {

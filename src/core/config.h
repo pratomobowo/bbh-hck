@@ -15,6 +15,12 @@
 #define DEFAULT_COLOR_INVERTED 1
 #endif
 
+// Seconds of inactivity before the screen dims; 0 disables it. E-paper boards set 0:
+// the glass stays readable with no power, and a dimmed screen swallows the next press.
+#ifndef DEFAULT_DIMMER_SET
+#define DEFAULT_DIMMER_SET 60
+#endif
+
 enum EvilPortalPasswordMode { FULL_PASSWORD = 0, FIRST_LAST_CHAR = 1, HIDE_PASSWORD = 2, SAVE_LENGTH = 3 };
 
 // How the main menu presents the modules:
@@ -46,7 +52,7 @@ public:
     const char *filepath = "/bruce.conf";
 
     //  Settings
-    int dimmerSet = 60;
+    int dimmerSet = DEFAULT_DIMMER_SET;
     int bright = 100;
     bool automaticTimeUpdateViaNTP = true;
     float tmz = 0;
@@ -62,6 +68,8 @@ public:
     // Led
     int ledBright = 50;
     uint32_t ledColor = 0x960064;
+    int ledEnabled = 1;
+    int backLedEnabled = 1; // REAPER: rear red LED rail (AW9523 IO_EXP_LOGO pin)
     int ledBlinkEnabled = 1;
     int ledEffect = 0;
     int ledEffectSpeed = 5;
@@ -158,6 +166,8 @@ public:
     void validateLedBrightValue();
     void setLedColor(uint32_t value);
     void validateLedColorValue();
+    void setLedEnabled(int value);
+    void validateLedEnabledValue();
     void setLedBlinkEnabled(int value);
     void validateLedBlinkEnabledValue();
     void setLedEffect(int value);
