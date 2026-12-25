@@ -48,9 +48,11 @@ Artefak CI: `firmware.bin` + `Bruce-wifi-shark.bin` (upload artifact & release `
 
 ## Protokol serial
 
+**Spec lengkap: [docs/PROTOCOL.md](docs/PROTOCOL.md)** (v1.0, canonical; mirror di repo app).
+
 Kompatibel penuh sama app BBH Bruce Remote — app kirim nav / options / `kb send` /
 `kb cancel` / `display start`; firmware balas `optionsJSON`, draw-call mirror, `[RAMLOG]`,
-`BLESCAN dev\t<rssi>\t<mac>\t<name>`. Ubah protokol satu sisi = ubah dua sisi.
+`BLESCAN dev\t<rssi>\t<mac>\t<name>`. Ubah protokol satu sisi = ubah dua sisi (spec + kode + changelog).
 
 ## Roadmap
 
