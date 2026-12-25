@@ -34,7 +34,7 @@ jobs:
           restore-keys: pio-${{ runner.os }}-
 
       - name: Install PlatformIO
-        run: pip install platformio esptool intelhex requests
+        run: pip install platformio==6.2.0 esptool intelhex requests
 
       - name: Stamp version
         run: |
@@ -43,29 +43,29 @@ jobs:
 
       - name: Build
         run: |
-          set -o pipefail
+          set -euo pipefail
+          mkdir -p out
           for e in $PIO_ENVS; do
             echo "::group::Build $e"
             pio run -e "$e" | tee "build-$e.log"
             echo "::endgroup::"
+            # Collect IMMEDIATELY per env: a later env's build has been seen to
+            # wipe an earlier env's .pio/build dir (PIO core version drift
+            # mid-job: cached ~/.platformio/penv core vs pip-installed core).
+            # Merged Bruce-<env>.bin lives at the repo root (build.py post
+            # action) and survives, but firmware.bin does not. No `|| true`:
+            # a missing artifact must fail the job loudly.
+            cp ".pio/build/$e/firmware.bin" "out/firmware-$e.bin"
+            cp "Bruce-$e.bin" "out/Bruce-$e.bin"
+            ls -la "out/firmware-$e.bin" "out/Bruce-$e.bin"
           done
-
-      - name: Collect
-        run: |
-          mkdir -p out
-          for e in $PIO_ENVS; do
-            echo "--- .pio/build/$e:"; ls -la ".pio/build/$e/" 2>/dev/null | grep -E '\.bin|\.elf' | head -8 || echo MISSING
-            cp .pio/build/"$e"/firmware.bin out/"firmware-$e.bin" 2>/dev/null || true
-            cp Bruce-"$e".bin out/ 2>/dev/null || true
-          done
-          ls -la out
-          (cd out && sha256sum *.bin > SHA256SUMS 2>/dev/null || true)
+          (cd out && sha256sum *.bin > SHA256SUMS)
 
       - uses: actions/upload-artifact@v4
         with:
           name: BBH-HCK-${{ github.sha }}
           path: out/*
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Resolve release tag
         id: ver
