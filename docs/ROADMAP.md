@@ -54,6 +54,8 @@ Firmware **BBH HCK** main di tiga ranjang + tools custom:
 
 ## Differentiator ("lebih hebat dari Bruce")
 
+> **Detail spec per fitur: [`docs/BBH-FEATURES.md`](BBH-FEATURES.md)** (v0.1, 8 fitur "galak" + schema + protocol feeds + matriks board + fase bangun).
+
 ### 1. Pipeline capture → crack → report
 Handshake/PMKID capture terstruktur → simpan (naming konsisten + metadata SSID/BSSID/channel)
 → upload server → hashcat → webhook/notif ke app. Bruce cuma capture, terus lu urus sendiri.
