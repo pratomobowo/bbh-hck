@@ -1,7 +1,7 @@
-# BBH Wifi Shark — Serial Protocol Specification
+# BBH HCK — Serial Protocol Specification
 
 **Version:** 1.0 · **Date:** 2026-12-25 · **Status:** canonical
-**Audited from:** firmware `bbh-wifi-shark@38d73b85` (Bruce 1.17 baseline) ↔ app `bbh-bruce-remote@4752d7a`
+**Audited from:** firmware `bbh-hck@38d73b85` (Bruce 1.17 baseline) ↔ app `bbh-bruce-remote@4752d7a`
 **Mirror:** `bbh-bruce-remote/docs/PROTOCOL.md` (copy — update both in the same PR; this file is the source of truth)
 
 > TL;DR: satu kabel USB serial 460800 bawa **baris teks UTF-8** + **paket biner layar (framing 0xAA)**
@@ -14,7 +14,7 @@
 
 | Lapisan | Detail |
 |---|---|
-| Peran | Firmware (`bbh-wifi-shark`) = headless engine. App (`bbh-bruce-remote` → revamp **BBH Wifi Shark**) = UI native penuh (Compose Android + Compose Desktop). |
+| Peran | Firmware (`bbh-hck`) = headless engine. App (`bbh-bruce-remote` → revamp **BBH HCK**) = UI native penuh (Compose Android + Compose Desktop). |
 | Transport | USB serial. Android: `usb-serial-for-android` (`UsbSerialLink`, probe table + Espressif `303A:1001` USB-Serial/JTAG, CH9102/CH343). Desktop: jSerialComm. |
 | Baud | **460800** 8N1 dua arah (`Serial.begin(460800)` di `serialcmds.cpp` + `main.cpp`; app `LINK_BAUD` sama). ROM bootloader flashing tetap sink di 115200. Monitor serial 115200 lihat garbage — normal. |
 | Framing teks | Baris di-terminate `\n`; `\r` dibuang. Firmware baca `readStringUntil('\n')`. Jalur queue (BLE app) truncate di 511 char (`CmdPacket char[512]`). |
@@ -22,7 +22,7 @@
 | Prompt | Firmware print `"# "` setelah tiap command. App strip prompt (`BruceLines.clean()`). |
 | Echo | Tiap parse CLI: `COMMAND: <cmd>` lalu `[CLI] Result: TRUE|FALSE`. |
 | Boot banner | ASCII art "BRUCE" + `PREDATORY FIRMWARE` + tips (`wifi add ssid password`) + `At your command:` (cetak `main.cpp` loop headless). |
-| Version | `-DBRUCE_VERSION` (local `"dev"`; CI stamp `<git-sha>-wifi-shark`). |
+| Version | `-DBRUCE_VERSION` (local `"dev"`; CI stamp `<git-sha>-hck`). |
 
 ---
 
@@ -80,7 +80,7 @@ Dibangun `getOptionsJSON()` di `src/core/utils.cpp`; dikirim via `optionsJsonCal
 
 | Field | Sumber | Semantik |
 |---|---|---|
-| `width`/`height` | `tftWidth/tftHeight` | Layout mirror (240×320 di wifi-shark). |
+| `width`/`height` | `tftWidth/tftHeight` | Layout mirror (240×320 di hck). |
 | `menu` | `menuOptionType`: 0→`main_menu`, 1→`sub_menu`, else→`regular_menu` | Level menu. |
 | `menu_title` | `menuOptionLabel` | Judul menu saat ini. |
 | `options[].n/.label` | `options` vector | Item menu — **index `n` = argumen `options <n>`**. |
@@ -208,10 +208,10 @@ Globals (`main.cpp` / `globals.h`): `keyboardActive`, `keyboardTitle`, `keyboard
 
 - Protokol: **ESP ROM bootloader / SLIP** (esptool-compatible) — app `:core` module `esp/`:
   `EspLoader.kt`, `Slip.kt`, `FirmwareImage.kt`, `FirmwareDownloader.kt`, `BootSniffer.kt`.
-- Image: `Bruce-wifi-shark.bin` = merged (bootloader@0x1000, partitions@0x8000,
+- Image: `Bruce-hck.bin` = merged (bootloader@0x1000, partitions@0x8000,
   boot_app0@0xe000, app@0x10000) → flash di **0x0**; atau `firmware.bin` @ 0x10000.
 - Partisi: `custom_4Mb_full.csv`. ROM sync 115200, runtime 460800.
-- Board WiFi Shark: ESP32 DevKitC V4 (WROOM-32U, 4MB, tanpa PSRAM), `USE_DUMMY_TFT=1`.
+- Board HCK: ESP32 DevKitC V4 (WROOM-32U, 4MB, tanpa PSRAM), `USE_DUMMY_TFT=1`.
 
 ---
 
@@ -226,7 +226,7 @@ Dipicu `webui` command / startup app `WebUI`.
 
 ## 11. Peta kode (dua repo)
 
-| Concern | Firmware (`bbh-wifi-shark`) | App (`bbh-bruce-remote`) |
+| Concern | Firmware (`bbh-hck`) | App (`bbh-bruce-remote`) |
 |---|---|---|
 | CLI parse, prompt, echo, kb intercept | `src/core/serialcmds.cpp` | `BruceViewModel.kt` (sends) |
 | Command registry | `src/core/serial_commands/cli.cpp` + `<grup>_commands.cpp` | — |
@@ -259,6 +259,6 @@ Dipicu `webui` command / startup app `WebUI`.
 ## 13. Changelog
 
 - **v1.0 (2026-12-25)** — spec initial dari audit penuh dua repo: fw `38d73b85` (baseline strip
-  BBH Wifi Shark di atas Bruce 1.17), app `4752d7a`. Mencakup: transport, command reference
+  BBH HCK di atas Bruce 1.17), app `4752d7a`. Mencakup: transport, command reference
   (menu API + inventaris CLI), optionsJSON schema, line classification, RAMLOG, BLESCAN,
   screen mirror packet format, keyboard bridge, flashing, Web UI.

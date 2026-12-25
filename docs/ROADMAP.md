@@ -1,4 +1,4 @@
-# BBH Wifi Shark — Roadmap
+# BBH HCK — Roadmap
 
 Status per terakhir disentuh: **strip selesai, build hijau, protokol serial kompatibel
 bbh-bruce-remote**. Berikut rencana biar beneran "lebih hebat dari Bruce", bukan cuma "Bruce
@@ -8,7 +8,7 @@ yang lebih ringan".
 
 - **Firmware = mesin headless.** GA punya UI sendiri; screen mirror (`tft_logger` draw calls)
   turun kasta jadi jalur debug/fallback, bukan UI primer.
-- **App = UI native penuh.** `bbh-bruce-remote` di-revamp jadi **BBH Wifi Shark** (Android
+- **App = UI native penuh.** `bbh-bruce-remote` di-revamp jadi **BBH HCK** (Android
   Compose): semua menu/attack/control dirender native dari data terstruktur (`optionsJSON`,
   `options`, `nav`), bukan render framebuffer mirror.
 - **Protokol serial 460800 = kontrak dua arah.** Ubah satu sisi = update spec dua sisi.
@@ -24,11 +24,11 @@ yang lebih ringan".
       JS interpreter (mquickjs), reverse shell, menu Ethernet, modul others
 - [x] Keep: wifi (arsenal penuh), ble (+ BadUSB BLE/ducky), gps (wardriving/wigle/wdgwars),
       ethernet infra (ARPScanner/HostInfo buat netcut), core headless
-- [x] Board `wifi-shark` (ESP32 DevKitC V4 headless, USE_DUMMY_TFT, serial 460800)
+- [x] Board `hck` (ESP32 DevKitC V4 headless, USE_DUMMY_TFT, serial 460800)
 - [x] Protokol remote app baked: menu_visible, phone-keyboard bridge, RAM_LOG, BLESCAN feed
 - [x] lib_deps di-trim (IRremote, PN532 stack, RadioLib, RF24, Si4713, mquickjs,
       ESP8266Audio/SAM, OneWire) → build lebih cepat, repo lebih ringan
-- [x] CI firmware.yml (build env wifi-shark, artifact + release)
+- [x] CI firmware.yml (build env hck, artifact + release)
 
 ## Differentiator ("lebih hebat dari Bruce")
 
@@ -73,7 +73,7 @@ Target: device bisa di-capai lewat sebanyak mungkin jalur — kabel, browser, BL
 
 **Next (roadmap):**
 
-- ~~WebSocket serial bridge di Web UI~~ — **demote** (app native BBH Wifi Shark +
+- ~~WebSocket serial bridge di Web UI~~ — **demote** (app native BBH HCK +
   Compose Desktop udah nutup kontrol penuh dari HP & desktop). Keep cuma kalau butuh
   kontrol browser tanpa install apa pun.
 - **Telnet/SSH server shell** — perintah CLI serial lewat TCP, Bruce bisa di-drive dari

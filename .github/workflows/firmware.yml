@@ -1,4 +1,4 @@
-name: Firmware (BBH Wifi Shark)
+name: Firmware (BBH HCK)
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      PIO_ENV: wifi-shark
+      PIO_ENV: hck
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,7 +38,7 @@ jobs:
 
       - name: Stamp version
         run: |
-          version="$(git rev-parse --short=7 HEAD)-wifi-shark"
+          version="$(git rev-parse --short=7 HEAD)-hck"
           sed -i "s/-DBRUCE_VERSION=/-DBRUCE_VERSION='\"$version\"' ; /g" platformio.ini
 
       - name: Build
@@ -56,7 +56,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BBH-WifiShark-${{ github.sha }}
+          name: BBH-HCK-${{ github.sha }}
           path: out/*
           if-no-files-found: warn
 
@@ -75,7 +75,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: BBH Wifi Shark ${{ steps.ver.outputs.tag }}
+          name: BBH HCK ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           files: out/*

@@ -1,4 +1,4 @@
-# BBH Wifi Shark
+# BBH HCK
 
 WiFi-first headless fork of [Bruce](https://github.com/pr3y/Bruce) (BruceDevices) buat board
 ESP32 telanjang (DevKitC V4 / WROOM-32U, 4MB, tanpa PSRAM): **tanpa layar, tanpa tombol** —
@@ -6,7 +6,7 @@ semuanya di-drive lewat USB serial (460800 baud) dari app
 [BBH Bruce Remote](https://github.com/pratomobowo/bbh-bruce-remote).
 
 Bruce itu lengkap tapi gede buat rig pentest Wi-Fi doang: RF/sub-GHz, RFID, IR, FM, LoRa,
-nRF24, JS interpreter, dll. Wifi Shark ng-strip semua itu, nge-keep arsenal Wi-Fi/BLE/GPS,
+nRF24, JS interpreter, dll. HCK ng-strip semua itu, nge-keep arsenal Wi-Fi/BLE/GPS,
 dan baked protokol remote app → binary lebih kecil, build lebih cepat, lebih sedikit moving parts.
 
 ## Yang ada di dalam
@@ -40,11 +40,11 @@ ESP32 DevKitC V4 (WROOM-32U, 4MB flash, tanpa PSRAM):
 
 ```bash
 pip install platformio
-pio run -e wifi-shark          # build
-pio run -e wifi-shark -t upload  # flash
+pio run -e hck          # build
+pio run -e hck -t upload  # flash
 ```
 
-Artefak CI: `firmware.bin` + `Bruce-wifi-shark.bin` (upload artifact & release `v*`).
+Artefak CI: `firmware.bin` + `Bruce-hck.bin` (upload artifact & release `v*`).
 
 ## Protokol serial
 

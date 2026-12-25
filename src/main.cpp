@@ -427,7 +427,7 @@ void init_led() {
  **  Play sound or tone depending on device hardware
  *********************************************************************/
 void startup_sound() {
-    // BBH Wifi Shark: headless board, no speaker and no buzzer.
+    // BBH HCK: headless board, no speaker and no buzzer.
     (void)bruceConfig.soundEnabled;
 }
 

@@ -4,7 +4,7 @@
 #include <globals.h>
 
 MainMenu::MainMenu() {
-    // BBH Wifi Shark: WiFi-first main menu. Stripped: RF, NRF24, LoRa, FM,
+    // BBH HCK: WiFi-first main menu. Stripped: RF, NRF24, LoRa, FM,
     // IR, Ethernet, RFID, Scripts, Others, WireTools.
     _menuItems = {
         &wifiMenu,
