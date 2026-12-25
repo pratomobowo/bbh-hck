@@ -4,6 +4,9 @@
 
 #include "modules/bbh/bbh_capture.h"
 #include "modules/bbh/bbh_jam.h"
+#include "modules/bbh/bbh_journal.h"
+#include "modules/bbh/bbh_karma.h"
+#include "modules/bbh/bbh_sentry.h"
 #include "modules/bbh/bbh_profiles.h"
 #include "modules/bbh/bbh_wids.h"
 
@@ -104,6 +107,75 @@ static uint32_t captureClearCallback(cmd *c) {
     return true;
 }
 
+/*********************
+**  sentry <seconds>  (F6 — channel-hop census)
+ *********************/
+static uint32_t sentryCallback(cmd *c) {
+    Command cmd(c);
+    Argument secArg = cmd.getArgument("seconds");
+    const String sec = secArg.getValue();
+    long seconds = sec.length() ? sec.toInt() : 30;
+    if (seconds <= 0) seconds = 30;
+    bbhSentry::start((uint32_t)seconds * 1000);
+    bbhSentry::exportJson("/sentry.json");
+    return true;
+}
+
+/*********************
+**  karma add|del|list|clear  (F7 — known SSID list)
+ *********************/
+static uint32_t karmaAddCallback(cmd *c) {
+    Command cmd(c);
+    Argument ssidArg = cmd.getArgument("ssid");
+    String ssid = ssidArg.getValue();
+    ssid.trim();
+    if (!ssid.length()) { serialDevice->println("usage: karma add <ssid>"); return false; }
+    return bbhKarma::add(ssid);
+}
+
+static uint32_t karmaDelCallback(cmd *c) {
+    Command cmd(c);
+    Argument ssidArg = cmd.getArgument("ssid");
+    String ssid = ssidArg.getValue();
+    ssid.trim();
+    if (!ssid.length()) { serialDevice->println("usage: karma del <ssid>"); return false; }
+    return bbhKarma::remove(ssid);
+}
+
+static uint32_t karmaListCallback(cmd *c) {
+    (void)c;
+    const std::vector<String> &k = bbhKarma::known();
+    serialDevice->printf("KARMA known (%u)\n", (unsigned)k.size());
+    for (const String &s : k) serialDevice->println(s);
+    return true;
+}
+
+static uint32_t karmaClearCallback(cmd *c) {
+    (void)c;
+    bbhKarma::clear();
+    return true;
+}
+
+/*********************
+**  journal report|tail  (F8 — engagement journal)
+ *********************/
+static uint32_t journalReportCallback(cmd *c) {
+    Command cmd(c);
+    Argument pathArg = cmd.getArgument("path");
+    String path = pathArg.getValue();
+    path.trim();
+    return bbhJournal::report(path);
+}
+
+static uint32_t journalTailCallback(cmd *c) {
+    Command cmd(c);
+    Argument nArg = cmd.getArgument("lines");
+    const String nStr = nArg.getValue();
+    const int n = nStr.length() ? nStr.toInt() : 20;
+    bbhJournal::showTail(n);
+    return true;
+}
+
 void createBbhCommands(SimpleCLI *cli) {
     Command widsCmd = cli->addCompositeCmd("wids");
     widsCmd.addCommand("scan", widsScanCallback);
@@ -125,4 +197,21 @@ void createBbhCommands(SimpleCLI *cli) {
     Command watchCmd = capCmd.addCommand("watch", captureWatchCallback);
     watchCmd.addPosArg("count");
     capCmd.addCommand("clear", captureClearCallback);
+
+    Command sentryCmd = cli->addCommand("sentry", sentryCallback);
+    sentryCmd.addPosArg("seconds");
+
+    Command karmaCmd = cli->addCompositeCmd("karma");
+    Command kAddCmd = karmaCmd.addCommand("add", karmaAddCallback);
+    kAddCmd.addPosArg("ssid");
+    Command kDelCmd = karmaCmd.addCommand("del", karmaDelCallback);
+    kDelCmd.addPosArg("ssid");
+    karmaCmd.addCommand("list", karmaListCallback);
+    karmaCmd.addCommand("clear", karmaClearCallback);
+
+    Command journalCmd = cli->addCompositeCmd("journal");
+    Command jrRepCmd = journalCmd.addCommand("report", journalReportCallback);
+    jrRepCmd.addPosArg("path");
+    Command jrTailCmd = journalCmd.addCommand("tail", journalTailCallback);
+    jrTailCmd.addPosArg("lines");
 }

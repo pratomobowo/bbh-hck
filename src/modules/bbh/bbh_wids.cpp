@@ -4,6 +4,8 @@
 #include <WiFi.h>
 
 #include "core/sd_functions.h"
+#include "modules/bbh/bbh_journal.h"
+#include "modules/bbh/bbh_karma.h"
 
 #define WIDS_MAX 64
 
@@ -120,9 +122,11 @@ size_t bbhWids::dumpTo(const String &path) {
         o["count"] = r.count;
         o["firstSeenMs"] = r.firstSeenMs;
         o["lastSeenMs"] = r.lastSeenMs;
+        o["known"] = bbhKarma::isKnown(r.ssid);
     }
     serializeJson(doc, f);
     f.close();
+    bbhJournal::log("wids.dump", path + " n=" + String((unsigned)g_records.size()));
     return g_records.size();
 }
 
@@ -141,9 +145,14 @@ void bbhWids::printFeed() {
         Serial.printf("WIDS dev\t%s\t%s\t%d\t%lu\t%s\n",
                       r.mac.c_str(), r.vendor.c_str(), r.rssi,
                       (unsigned long)r.count, r.type.c_str());
-        // Detail extension line (evil-twin flag + ssid + channel)
+        // Detail extension line (evil-twin/known flags + ssid + channel)
+        String flags;
+        if (isEvilTwin(r)) flags += "evil-twin?";
+        if (bbhKarma::isKnown(r.ssid)) {
+            if (flags.length()) flags += ",";
+            flags += "known";
+        }
         Serial.printf("WIDS det\t%s\t%s\tch%d\t%s\n",
-                      r.mac.c_str(), r.ssid.c_str(), r.channel,
-                      isEvilTwin(r) ? "evil-twin?" : "");
+                      r.mac.c_str(), r.ssid.c_str(), r.channel, flags.c_str());
     }
 }

@@ -6,6 +6,7 @@
 
 #include "core/sd_functions.h"
 #include "globals.h"
+#include "modules/bbh/bbh_journal.h"
 #include "modules/wifi/wifi_atks.h"
 
 #define CAPTURE_DIR "/BrucePCAP/handshakes"
@@ -124,6 +125,7 @@ bool bbhCapture::watchTop(int n) {
         r.path = newest.length() ? String(CAPTURE_DIR) + "/" + newest : String("(no new file)");
         g_records.push_back(r);
         Serial.printf("CAPTURE saved %s handshake %s\n", r.path.c_str(), t.ssid.c_str());
+        bbhJournal::log("capture.saved", r.path + " " + r.ssid);
         done++;
         if (check(EscPress)) break;
     }

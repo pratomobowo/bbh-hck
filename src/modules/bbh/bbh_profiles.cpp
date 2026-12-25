@@ -7,6 +7,7 @@
 
 #include "core/sd_functions.h"
 #include "globals.h"
+#include "modules/bbh/bbh_journal.h"
 #include "modules/bbh/bbh_wids.h"
 #include "modules/wifi/wifi_atks.h"
 
@@ -178,6 +179,7 @@ bool bbhProfiles::run(const String &nameOrPath) {
     }
     g_targets.clear();
     Serial.printf("PROFILE start %s\n", p->name.c_str());
+    bbhJournal::log("profile.start", p->name);
     const size_t n = p->steps.size();
     bool allOk = true;
     for (size_t i = 0; i < n; i++) {
@@ -200,6 +202,7 @@ bool bbhProfiles::run(const String &nameOrPath) {
                       (unsigned)(i + 1), (unsigned)n, s.doWhat.c_str(), ok ? "done" : "failed");
     }
     Serial.printf("PROFILE end %s %s\n", p->name.c_str(), allOk ? "done" : "failed");
+    bbhJournal::log("profile.end", p->name + " " + String(allOk ? "done" : "failed"));
     return allOk;
 }
 

@@ -1,6 +1,6 @@
 # BBH HCK — Serial Protocol Specification
 
-**Version:** 1.3 · **Date:** 2026-12-25 · **Status:** canonical
+**Version:** 1.4 · **Date:** 2026-12-25 · **Status:** canonical
 **Audited from:** firmware `bbh-hck@38d73b85` (Bruce 1.17 baseline) ↔ app `bbh-bruce-remote@4752d7a`
 **Mirror:** `bbh-bruce-remote/docs/PROTOCOL.md` (copy — update both in the same PR; this file is the source of truth)
 
@@ -56,7 +56,7 @@
 | Settings | `settings_commands.cpp` | `factory_reset set,tings` |
 | BadUSB | `badusb_commands.cpp` | `badusb run_from_file <path>` · `badusb run_from_buffer` — **ungated di BBH HCK**: fallback BLE HID (`hid_ble`) saat tanpa `USB_as_HID` |
 | Keyboard | intercept di `serialcmds.cpp` | `kb send [text]` · `kb cancel` |
-| BBH Tools | `bbh_commands.cpp` | `wids scan\|show\|clear\|dump [path]` · `profile list\|run <name>` · `total_denial <sec>` · `capture list\|watch <n>\|clear` — fase 1+2 |
+| BBH Tools | `bbh_commands.cpp` | `wids scan\|show\|clear\|dump [path]` · `profile list\|run <name>` · `total_denial <sec>` · `capture list\|watch <n>\|clear` · `sentry <sec>` · `karma add\|del\|list\|clear` · `journal report [path]\|tail [n]` — fase 1+2+3 |
 
 > Aturan **backToMenu**: command yang *bukan* `nav*`/`option*` → firmware kembali ke main menu
 > setelah eksekusi (`serialcmds.cpp`).Command `nav` aman dikirim saat feature jalan (tidak memicu backToMenu).
@@ -168,6 +168,9 @@ Feed fw → app (baris teks, pola sama kayak BLESCAN §6):
 | `JAM` | `JAM state=idle remaining=0 cycles=<n>` | jam selesai (jumlah siklus) |
 | `CAPTURE` | `CAPTURE saved <path> handshake <ssid>` | handshake tertangkap + terekam |
 | `CAPTURE` | `CAPTURE rec\t<path>\t<ssid>\t<bssid>\tch<n>\t<status>\t<ts>` | daftar record (`capture list`) |
+| `SENTRY` | `SENTRY ch=<n> frames=<n> ssids=<n> best=<rssi>` | census per channel (hop monitor) |
+| `SENTRY` | `SENTRY done channels=<n>` | hop monitor selesai |
+| `KARMA` | `KARMA known add/del <ssid> (<n> total)` | known-list berubah |
 
 Step registry v1: `scan` · `deauth_burst` (alias `deauth`) · `capture` · `delay` · `report` (stub F8).
 Profile = `/profiles/*.json` di SD (schema lengkap: `docs/BBH-FEATURES.md` F1).
@@ -280,6 +283,12 @@ Dipicu `webui` command / startup app `WebUI`.
 ---
 
 ## 13. Changelog
+
+- **v1.4 (2026-12-25)** — fase 3 BBH-FEATURES (FULL FITUR v1): `sentry <sec>` (F6, feed
+  `SENTRY`, census `/sentry.json`), `karma add|del|list|clear` (F7, `/karma_known.json`,
+  WIDS flag `known`), `journal report|tail` (F8, `/journal.jsonl` + markdown report).
+  Journal hook: profile/jam/capture/wids/sentry events. Module: `bbh_sentry`,
+  `bbh_karma`, `bbh_journal`.
 
 - **v1.3 (2026-12-25)** — fase 2 BBH-FEATURES: `total_denial <sec>` (F3, feed `JAM`),
   `capture list|watch <n>|clear` (F4, feed `CAPTURE`, record `/captures.json`),

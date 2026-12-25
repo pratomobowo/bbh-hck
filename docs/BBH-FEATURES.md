@@ -1,6 +1,6 @@
 # BBH HCK — Custom Features "Galak"
 
-**Spec v0.1 · 2026-12-25 · Status: F1/F2 DONE (v1 live) · F3/F4/F5 v1 dibangun (fase 2) · F6-F8 design**
+**Spec v0.1 · 2026-12-25 · Status: FULL FITUR v1 — F1-F8 semua ter bangun (fase 1+2+3); smoke test hardware menunggu board**
 Canonical: `bbh-hck/docs/BBH-FEATURES.md` · Mirror: `bbh-bruce-remote/docs/BBH-FEATURES.md`
 
 > Bruce = arsenal. BBH HCK = arsenal + **orquestrasi** (combo jalan otomatis) +

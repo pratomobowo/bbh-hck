@@ -7,6 +7,7 @@
 
 #include "core/display.h"
 #include "globals.h"
+#include "modules/bbh/bbh_journal.h"
 #include "modules/ble/BLE_Suite.h"
 #include "modules/wifi/wifi_atks.h"
 
@@ -63,6 +64,7 @@ void bbhJam::totalDenial(uint32_t durationMs, bool bleJam) {
 
     const char *state = bleJam ? "combo" : "wifi";
     Serial.printf("JAM state=%s remaining=%lu\n", state, (unsigned long)durationMs);
+    bbhJournal::log("jam.start", String(durationMs) + "ms ble=" + String(bleJam ? 1 : 0));
     uint32_t lastFeed = 0;
     unsigned long cycles = 0;
 
@@ -98,6 +100,7 @@ void bbhJam::totalDenial(uint32_t durationMs, bool bleJam) {
     if (bleJam) BLEStateManager::deinitBLE(true);
     wifi_atk_unsetWifi();
     Serial.printf("JAM state=idle remaining=0 cycles=%lu\n", cycles);
+    bbhJournal::log("jam.end", "cycles=" + String(cycles));
     returnToMenu = true;
 }
 

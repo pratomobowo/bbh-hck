@@ -7,7 +7,9 @@
 #include "modules/ble/BLE_Suite.h"
 #include "modules/ble/ble_spam.h"
 #include "modules/bbh/bbh_jam.h"
+#include "modules/bbh/bbh_journal.h"
 #include "modules/bbh/bbh_profiles.h"
+#include "modules/bbh/bbh_sentry.h"
 #include "modules/bbh/bbh_wids.h"
 #include "modules/wifi/wifi_atks.h"
 #include <globals.h>
@@ -22,6 +24,8 @@ void BbhToolsMenu::optionsMenu(void) {
             {"Payload Manager", [this]() { payloadManagerMenu(); } },
             {"WIDS Scan+Dump",  [this]() { widsMenu(); }           },
             {"Profiles",        [this]() { profilesMenu(); }       },
+            {"Sentry (channel census)", [this]() { bbhSentry::sentryMenu(); } },
+            {"Journal report",  []() { bbhJournal::report(""); }   },
             {"Back",            []() {}                            },
         };
         int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, getName().c_str());
